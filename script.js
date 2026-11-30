@@ -4949,7 +4949,7 @@ document.addEventListener("DOMContentLoaded", () => {
             <div class="welcome-content">
                 <div class="welcome-logo">M</div>
                 <h1>What would you like to learn?</h1>
-                <p>Ask a question about Accounting, Economics or Mathematics - or just say "tell me a joke" to break the ice.</p>
+                <p>Your next question starts here.</p>
                 <div class="subject-cards">
                     <div class="subject-card">
                         <div class="subject-letter">A</div>
