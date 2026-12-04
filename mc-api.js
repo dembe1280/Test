@@ -4,8 +4,8 @@
 */
 (function () {
   // ===== 1. EDIT THESE THREE LINES =====
-  var SUPABASE_URL = "PASTE_YOUR_SUPABASE_PROJECT_URL";
-  var SUPABASE_KEY = "PASTE_YOUR_SUPABASE_PUBLISHABLE_KEY"; // the public one, not the secret one
+  var SUPABASE_URL = "https://rxqxkwqyozwiilqgkclo.supabase.co";
+  var SUPABASE_KEY = "sb_publishable_550b8A26U_FuaqjzF-ONhQ_BVgTq7SR"; // the public one, not the secret one
   var API_URL = "https://mastercommerce-backend.vercel.app/api/chat";
   // =====================================
 
