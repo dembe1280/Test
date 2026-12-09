@@ -1,0 +1,175 @@
+name: Monitor Mastercommerce
+run-name: Monitor ${{ github.event.schedule || 'manual' }}
+
+on:
+  schedule:
+    - cron: "0 5 * * *"   # every day, 07:00 South African time: emails only if there is a problem
+    - cron: "0 6 * * 1"   # every Monday, 08:00 South African time: full weekly report
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Which report to test (a test always sends an email)
+        type: choice
+        options:
+          - daily
+          - weekly
+        default: daily
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check Mastercommerce and send the report
+        env:
+          EVENT: ${{ github.event_name }}
+          SCHEDULE: ${{ github.event.schedule }}
+          MODE_INPUT: ${{ github.event.inputs.mode }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          REPORT_TOKEN: ${{ secrets.REPORT_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          node --input-type=module - <<'EOF'
+          const env = process.env;
+          const SITE = (env.SITE_URL || "https://mastercommerce.site").replace(/\/$/, "");
+          const SUPA = env.SUPA_URL || "https://rxqxkwqyozwiilqgkclo.supabase.co";
+          const KEY = "sb_publishable_550b8A26U_FuaqjzF-ONhQ_BVgTq7SR"; // public key, same as the website uses
+          const BACKEND = env.BACKEND_URL || "https://mastercommerce-backend.vercel.app/api/chat";
+          const RESEND = env.RESEND_URL || "https://api.resend.com/emails";
+          const GITHUB = env.GITHUB_API_URL || "https://api.github.com";
+          const TO = "pdwebappdevelopment@gmail.com";
+          const DAILY_CRON = "0 5 * * *", WEEKLY_CRON = "0 6 * * 1";
+          const DELAY = Number(env.RETRY_DELAY_MS ?? 20000);
+          const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+          const when = (d) => new Date(d).toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg", dateStyle: "medium", timeStyle: "short" });
+
+          async function hit(url, opts = {}, ms = 15000) {
+            const t0 = Date.now(), c = new AbortController(), timer = setTimeout(() => c.abort(), ms);
+            try {
+              const r = await fetch(url, { ...opts, signal: c.signal });
+              return { status: r.status, text: await r.text(), ms: Date.now() - t0 };
+            } finally { clearTimeout(timer); }
+          }
+
+          /* ---------- the checks ---------- */
+          const FILES = ["style.css", "script.js", "mc-api.js", "community.js", "community.css", "menu.js", "menu.css", "business.js", "manifest.json", "privacy.html", "terms.html"];
+          const checks = [
+            ["Website opens", async () => {
+              const r = await hit(SITE + "/?check=" + Date.now());
+              if (r.status !== 200) throw new Error("answered HTTP " + r.status);
+              if (!/Mastercommerce/i.test(r.text) || !/mc-api\.js/.test(r.text)) throw new Error("the page opened but looks wrong");
+              return "opened in " + r.ms + " ms";
+            }],
+            ["Website files load", async () => {
+              const out = await Promise.all(FILES.map(async (f) => {
+                try { const r = await hit(SITE + "/" + f + "?check=" + Date.now()); return r.status === 200 && r.text.length > 20 ? null : f + " (HTTP " + r.status + ")"; }
+                catch (e) { return f + " (no answer)"; }
+              }));
+              const bad = out.filter(Boolean);
+              if (bad.length) throw new Error("missing or broken: " + bad.join(", "));
+              return FILES.length + " files OK";
+            }],
+            ["Database (Supabase) answers", async () => {
+              const r = await hit(SUPA + "/rest/v1/rpc/mc_ping", { method: "POST", headers: { apikey: KEY, "Content-Type": "application/json" }, body: "{}" });
+              if (r.status !== 200) throw new Error("answered HTTP " + r.status + (r.status === 404 || r.status === 400 ? " (is the project paused, or was mc_ping removed?)" : ""));
+              return "answered in " + r.ms + " ms";
+            }],
+            ["Login service (Supabase Auth)", async () => {
+              const r = await hit(SUPA + "/auth/v1/health", { headers: { apikey: KEY } });
+              if (r.status !== 200) throw new Error("answered HTTP " + r.status);
+              return "answered in " + r.ms + " ms";
+            }],
+            ["AI tutor backend", async () => {
+              const r = await hit(BACKEND, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: [] }) });
+              if (r.status >= 500) throw new Error("server error HTTP " + r.status);
+              if (r.status === 404) throw new Error("address not found (HTTP 404)");
+              return "reachable (HTTP " + r.status + " without a login is expected), " + r.ms + " ms";
+            }],
+          ];
+
+          async function runCheck([name, fn]) {
+            let err = "";
+            for (let i = 0; i < 3; i++) {
+              try { return { name, ok: true, detail: await fn() }; }
+              catch (e) { err = e.name === "AbortError" ? "no answer within 15 seconds" : String((e && e.message) || e); if (i < 2) await sleep(DELAY); }
+            }
+            return { name, ok: false, detail: err };
+          }
+
+          /* ---------- weekly extras ---------- */
+          async function stats() {
+            if (!env.REPORT_TOKEN) throw new Error("the REPORT_TOKEN secret is missing in GitHub");
+            const r = await hit(SUPA + "/rest/v1/rpc/mc_weekly_stats", { method: "POST", headers: { apikey: KEY, "Content-Type": "application/json" }, body: JSON.stringify({ p_token: env.REPORT_TOKEN }) });
+            if (r.status !== 200) throw new Error("Supabase answered HTTP " + r.status + " (run monitor-setup.sql, and check REPORT_TOKEN matches)");
+            return JSON.parse(r.text);
+          }
+          async function history() {
+            if (!env.GH_TOKEN || !env.REPO) throw new Error("GitHub token not available");
+            const since = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
+            const r = await hit(`${GITHUB}/repos/${env.REPO}/actions/runs?event=schedule&per_page=100&created=${encodeURIComponent(">=" + since)}`,
+              { headers: { Authorization: "Bearer " + env.GH_TOKEN, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" } });
+            if (r.status !== 200) throw new Error("GitHub answered HTTP " + r.status);
+            const runs = (JSON.parse(r.text).workflow_runs || []).filter((x) => String(x.display_title).includes(DAILY_CRON) && x.status === "completed");
+            return { total: runs.length, failed: runs.filter((x) => x.conclusion !== "success").map((x) => when(x.created_at)) };
+          }
+
+          /* ---------- email ---------- */
+          async function send(subject, text) {
+            if (!env.RESEND_API_KEY) throw new Error("the RESEND_API_KEY secret is missing in GitHub, so no email could be sent");
+            const r = await hit(RESEND, { method: "POST", headers: { Authorization: "Bearer " + env.RESEND_API_KEY, "Content-Type": "application/json" },
+              body: JSON.stringify({ from: "Mastercommerce Monitor <onboarding@resend.dev>", to: [TO], subject, text }) });
+            if (r.status >= 300) throw new Error("the email service answered HTTP " + r.status + ": " + r.text.slice(0, 200));
+          }
+
+          /* ---------- main ---------- */
+          const manual = env.EVENT === "workflow_dispatch";
+          const mode = manual ? (env.MODE_INPUT === "weekly" ? "weekly" : "daily") : env.SCHEDULE === WEEKLY_CRON ? "weekly" : "daily";
+          const line = (r) => (r.ok ? "OK       " : "PROBLEM  ") + r.name + ": " + r.detail;
+
+          const results = [];
+          for (const c of checks) results.push(await runCheck(c));
+          const problems = results.filter((r) => !r.ok);
+          const now = when(new Date());
+
+          if (mode === "daily") {
+            console.log(results.map(line).join("\n"));
+            if (problems.length || manual) {
+              const head = problems.length
+                ? "Mastercommerce has " + problems.length + " problem" + (problems.length > 1 ? "s" : "") + ". Checked " + now + "."
+                : "TEST: everything is working. This email only appears because you ran the check by hand. Checked " + now + ".";
+              await send((problems.length ? "PROBLEM: Mastercommerce check failed" : "TEST: Mastercommerce daily check") + (problems.length ? " (" + problems.length + ")" : ""),
+                head + "\n\n" + results.map(line).join("\n") + "\n\nWhat to do: open mastercommerce.site on your phone. If the database line failed, open Supabase and tap Restore project if it says paused.");
+            }
+          } else {
+            let s = null, h = null;
+            try { s = await stats(); } catch (e) { problems.push({ name: "Weekly numbers", ok: false, detail: e.message }); }
+            try { h = await history(); } catch (e) { h = { error: e.message }; }
+            const mb = (b) => (b / 1048576).toFixed(1);
+            const out = [];
+            out.push("Mastercommerce weekly report", "Created " + now, "");
+            out.push(problems.length ? "OVERALL: " + problems.length + " problem" + (problems.length > 1 ? "s" : "") + " found, see below." : "OVERALL: everything is working.", "");
+            out.push("HEALTH CHECK RIGHT NOW", ...results.map(line), "");
+            out.push("DAILY CHECKS THIS WEEK");
+            if (h && !h.error) out.push(h.total + " checks ran. " + (h.failed.length ? h.failed.length + " found a problem: " + h.failed.join("; ") : "None found a problem."));
+            else out.push("Could not read the history: " + (h && h.error));
+            out.push("");
+            if (s) {
+              const pct = (s.db_bytes / (500 * 1048576)) * 100;
+              out.push("LEARNERS", "Total accounts: " + s.users_total, "New this week: " + s.users_new, "Logged in this week: " + s.users_active, "Joined the community: " + s.members_total, "");
+              const ch = Object.entries(s.by_channel || {}).map(([k, v]) => k + " " + v).join(", ") || "none";
+              out.push("COMMUNITY THIS WEEK", "New posts: " + s.posts + " (" + ch + ")", "New replies: " + s.replies, "Reports received: " + s.reports_new, "Reports waiting for you: " + s.reports_open,
+                "Posts or replies hidden: " + s.hidden, "Blocked users: " + s.blocked, "");
+              out.push("BUG REPORTS", "New this week: " + s.bugs_new, "Still open: " + s.bugs_open, "");
+              out.push("STORAGE (free plan limit is 500 MB)", "Database size: " + mb(s.db_bytes) + " MB (" + pct.toFixed(1) + "% used)" + (pct > 70 ? "  WARNING: getting full, consider the Pro plan" : ""), "");
+              if (s.reports_open > 0 || s.bugs_open > 0) out.push("TO DO", "Open Community > Admin to review " + s.reports_open + " report(s) and " + s.bugs_open + " bug(s).", "");
+            }
+            console.log(out.join("\n"));
+            await send(problems.length ? "Mastercommerce weekly report: " + problems.length + " problem" + (problems.length > 1 ? "s" : "") : "Mastercommerce weekly report: all good", out.join("\n"));
+          }
+          if (problems.length) process.exitCode = 1;
+          EOF
