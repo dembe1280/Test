@@ -38,7 +38,11 @@
   fresh.type = "button";
   fresh.append(icon(PATH.plus), el("span", "", "New chat"));
   fresh.addEventListener("click", function () { press("newChatButton"); closeMenu(); });
-  nav.insertBefore(fresh, nav.firstChild);
+  /* order: Community, Calculator, New chat */
+  var comm = $("communityButton"), calc = $("calculatorButton");
+  if (comm) nav.insertBefore(comm, nav.firstChild);
+  if (calc) nav.insertBefore(calc, comm ? comm.nextSibling : nav.firstChild);
+  nav.appendChild(fresh);
 
   /* account row at the bottom */
   var account = el("button", "mn-account");
@@ -46,7 +50,10 @@
   account.setAttribute("aria-haspopup", "dialog");
   var avatar = el("span", "mn-avatar", "?"), label = el("span", "mn-name", "Menu");
   account.append(avatar, label, icon(PATH.dots));
-  sidebar.appendChild(account);
+  var top = sidebar.querySelector(".sidebar-top");
+  if (top) top.after(account); else sidebar.insertBefore(account, sidebar.firstChild);
+  var note = el("p", "mn-note", "Mastercommerce can make mistakes. Check important information.");
+  sidebar.appendChild(note);
 
   function who() {
     var box = $("mcUserBox"), t = box && !box.hidden ? box.textContent.replace(/^Signed in as\s*/i, "").trim() : "";
