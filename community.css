@@ -1,0 +1,45 @@
+/* Mastercommerce Community. The panel sits under the sidebar (900/1000) and above the chat. */
+.cm-panel { position: fixed; inset: 0; z-index: 500; display: none; flex-direction: column; background: #fff; color: #111; }
+.cm-panel.show { display: flex; }
+.cm-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 62px;
+  padding: env(safe-area-inset-top, 0px) 12px 0; border-bottom: 1px solid #eee; }
+.cm-icon { width: 42px; height: 42px; border-radius: 10px; background: transparent; color: inherit; font-size: 22px; }
+.cm-body { flex: 1; overflow-y: auto; padding: 14px 14px calc(30px + env(safe-area-inset-bottom, 0px)); }
+.cm-wrap { width: min(760px, 100%); margin: 0 auto; }
+.cm-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; }
+.cm-tab { flex: none; padding: 8px 14px; border-radius: 999px; background: #f2f2f2; color: #222; font-size: 14px; }
+.cm-tab.on { background: #111; color: #fff; }
+.cm-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 14px; }
+.cm-main, .cm-soft { padding: 11px 18px; border-radius: 10px; font-size: 14px; font-weight: 600; }
+.cm-main { background: #111; color: #fff; }
+.cm-soft { background: #f2f2f2; color: #171717; }
+.cm-card, .cm-post, .cm-reply { display: block; width: 100%; margin: 0 0 10px; padding: 14px; text-align: left;
+  border: 1px solid #e6e6e6; border-radius: 14px; background: rgba(255,255,255,.7); color: inherit; }
+.cm-post { margin-top: 0; }
+.cm-reply { margin-top: 10px; }
+.cm-card h3, .cm-post h2 { margin: 8px 0 6px; overflow-wrap: anywhere; }
+.cm-card h3 { font-size: 16px; }
+.cm-post h2 { font-size: 20px; }
+.cm-preview { margin: 0 0 8px; font-size: 14px; line-height: 1.5; opacity: .7; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cm-text { margin: 8px 0; font-size: 15px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cm-by { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12.5px; }
+.cm-by span, .cm-count { opacity: .65; font-size: 12.5px; }
+.cm-by .cm-badge { opacity: 1; padding: 2px 7px; border-radius: 6px; background: rgba(128,128,128,.18); font-size: 11px; }
+.cm-actions { display: flex; gap: 16px; }
+.cm-link { padding: 6px 0; background: transparent; color: inherit; opacity: .6; font-size: 13px; text-decoration: underline; }
+.cm-field { width: 100%; margin: 6px 0; padding: 12px; font: inherit; font-size: 16px; border: 1px solid #dcdcdc;
+  border-radius: 10px; background: #fff; color: #111; resize: vertical; }
+.cm-label { display: block; font-weight: 650; font-size: 14px; }
+.cm-rules { padding-left: 20px; line-height: 1.6; font-size: 14px; }
+.cm-check { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.5; }
+.cm-check input { width: 20px; height: 20px; flex: none; }
+.cm-note { opacity: .7; line-height: 1.6; }
+.cm-error { color: #c0392b; font-size: 14px; min-height: 1em; }
+
+body.dark .cm-panel { color: #f2f2f2; }
+body.dark .cm-head { border-color: #292929; }
+body.dark .cm-tab, body.dark .cm-soft { background: #232323; color: #eee; }
+body.dark .cm-tab.on, body.dark .cm-main { background: #fff; color: #111; }
+body.dark .cm-card, body.dark .cm-post, body.dark .cm-reply { background: #151515; border-color: #292929; }
+body.dark .cm-field { background: #1c1c1c; border-color: #3a3a3a; color: #f0f0f0; }
