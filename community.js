@@ -1,25 +1,40 @@
 /* Mastercommerce Community. Load AFTER mc-api.js and script.js.
    Everything learners type is added with textContent, never as HTML. */
 (function () {
-  // id, name, symbol, colour, banner line
+  // id, name, description
   var CHANNELS = [
-    ["general", "General", "?", "#3730a3", "Study tips, exam nerves, anything on your mind."],
-    ["accounting", "Accounting", "R", "#0f6b5c", "Ledgers, journals and statements that will not balance."],
-    ["economics", "Economics", "↗", "#a34a07", "Markets, graphs and what is happening in the economy."],
-    ["mathematics", "Maths", "∑", "#6d28d9", "Stuck on a step? Show your working."],
-    ["business", "Business", "◆", "#b0123f", "Business Studies: ownership, strategy and ethics."]];
+    ["general", "General", "Study methods, exam preparation and general questions."],
+    ["accounting", "Accounting", "Journals, ledgers and financial statements."],
+    ["economics", "Economics", "Markets, graphs, policy and the economy."],
+    ["mathematics", "Maths", "Methods and worked solutions. Show your working."],
+    ["business", "Business", "Business Studies: ownership, strategy and ethics."]];
+  // Line icons drawn in the same style as the app menu.
+  var ICONS = {
+    general: "M4 5h16v11H9l-5 4V5z",
+    accounting: "M5 4h14v16H5V4zM9 4v16M12 9h4M12 13h4",
+    economics: "M4 4v16h16M7 15l4-4 3 3 5-6M15 8h4v4",
+    mathematics: "M17 5H7l6 7-6 7h10",
+    business: "M4 8h16v11H4V8zM9 8V5h6v3M4 13h16",
+    back: "M19 12H5M11 6l-6 6 6 6",
+    close: "M6 6l12 12M18 6L6 18"
+  };
+  function icon(name) {
+    var ns = "http://www.w3.org/2000/svg";
+    var svg = document.createElementNS(ns, "svg"), path = document.createElementNS(ns, "path");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("class", "cm-svg");
+    path.setAttribute("d", ICONS[name]);
+    svg.appendChild(path);
+    return svg;
+  }
   var REASONS = ["Bullying or insults", "Sharing personal details", "Inappropriate content", "Spam or advert", "Cheating or leaked paper", "Other"];
-  var AVATARS = ["#3730a3", "#0f6b5c", "#a34a07", "#6d28d9", "#b0123f", "#1d4ed8"];
   function info(id) { return CHANNELS.filter(function (c) { return c[0] === id; })[0] || CHANNELS[0]; }
   function avatar(name) {
-    var n = String(name || "?"), h = 0;
-    for (var i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) >>> 0;
-    var a = el("span", "cm-avatar", n.charAt(0).toUpperCase());
-    a.style.background = AVATARS[h % AVATARS.length];
+    var a = el("span", "cm-avatar", String(name || "?").charAt(0).toUpperCase());
     a.setAttribute("aria-hidden", "true");
     return a;
   }
-  function tint(id) { panel.style.setProperty("--cm", info(id)[3]); }
   var PAGE = 30;
   var panel, body, titleEl, me = null, channel = "general", limit = PAGE, turn = 0, back = null;
 
@@ -69,10 +84,12 @@
     panel.setAttribute("role", "dialog");
     panel.setAttribute("aria-label", "Mastercommerce Community");
     var head = el("header", "cm-head");
-    var backBtn = button("←", "cm-icon", function () { if (back) back(); else close(); });
+    var backBtn = button("", "cm-icon", function () { if (back) back(); else close(); });
     backBtn.setAttribute("aria-label", "Back");
     titleEl = el("strong", "", "Community");
-    var x = button("×", "cm-icon", close);
+    var x = button("", "cm-icon", close);
+    backBtn.append(icon("back"));
+    x.append(icon("close"));
     x.setAttribute("aria-label", "Close community");
     head.append(backBtn, titleEl, x);
     body = el("div", "cm-body");
@@ -200,21 +217,20 @@
   /* ---------- channel list ---------- */
   async function list() {
     var s = screen("Community");
-    tint(channel);
     var c = info(channel);
     var tabs = el("nav", "cm-tabs");
     tabs.setAttribute("aria-label", "Subjects");
     CHANNELS.forEach(function (t) {
       var tab = button("", "cm-tab" + (t[0] === channel ? " on" : ""), function () { channel = t[0]; limit = PAGE; list(); });
-      tab.style.setProperty("--tab", t[3]);
-      tab.append(el("span", "cm-symbol", t[2]), el("span", "", t[1]));
+      tab.append(icon(t[0]), el("span", "", t[1]));
+      if (t[0] === channel) tab.setAttribute("aria-current", "page");
       tabs.append(tab);
     });
     var hero = el("section", "cm-hero");
-    var mark = el("span", "cm-mark", c[2]);
-    mark.setAttribute("aria-hidden", "true");
-    hero.append(mark, el("h2", "", c[1]), el("p", "", c[4]));
-    if (!me.is_blocked) hero.append(button("Ask a question", "cm-ask", compose));
+    var intro = el("div");
+    intro.append(el("h2", "", c[1]), el("p", "", c[2]));
+    hero.append(intro);
+    if (!me.is_blocked) hero.append(button("Ask a question", "cm-main", compose));
     var bar = el("div", "cm-bar");
     bar.append(el("h3", "", "Latest discussions"), button("Refresh", "cm-link", list));
     if (me.is_admin) bar.append(button("Admin", "cm-link", reports));
