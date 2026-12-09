@@ -1,8 +1,25 @@
 /* Mastercommerce Community. Load AFTER mc-api.js and script.js.
    Everything learners type is added with textContent, never as HTML. */
 (function () {
-  var CHANNELS = [["general", "General"], ["accounting", "Accounting"], ["economics", "Economics"],
-                  ["mathematics", "Mathematics"], ["business", "Business Studies"]];
+  // id, name, symbol, colour, banner line
+  var CHANNELS = [
+    ["general", "General", "?", "#3730a3", "Study tips, exam nerves, anything on your mind."],
+    ["accounting", "Accounting", "R", "#0f6b5c", "Ledgers, journals and statements that will not balance."],
+    ["economics", "Economics", "↗", "#a34a07", "Markets, graphs and what is happening in the economy."],
+    ["mathematics", "Maths", "∑", "#6d28d9", "Stuck on a step? Show your working."],
+    ["business", "Business", "◆", "#b0123f", "Business Studies: ownership, strategy and ethics."]];
+  var REASONS = ["Bullying or insults", "Sharing personal details", "Inappropriate content", "Spam or advert", "Cheating or leaked paper", "Other"];
+  var AVATARS = ["#3730a3", "#0f6b5c", "#a34a07", "#6d28d9", "#b0123f", "#1d4ed8"];
+  function info(id) { return CHANNELS.filter(function (c) { return c[0] === id; })[0] || CHANNELS[0]; }
+  function avatar(name) {
+    var n = String(name || "?"), h = 0;
+    for (var i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) >>> 0;
+    var a = el("span", "cm-avatar", n.charAt(0).toUpperCase());
+    a.style.background = AVATARS[h % AVATARS.length];
+    a.setAttribute("aria-hidden", "true");
+    return a;
+  }
+  function tint(id) { panel.style.setProperty("--cm", info(id)[3]); }
   var PAGE = 30;
   var panel, body, titleEl, me = null, channel = "general", limit = PAGE, turn = 0, back = null;
 
@@ -140,7 +157,7 @@
   function byline(item) {
     var a = item.author || {};
     var line = el("div", "cm-by");
-    line.append(el("b", "", a.display_name || "Learner"));
+    line.append(avatar(a.display_name), el("b", "", a.display_name || "Learner"));
     if (a.is_admin) line.append(el("span", "cm-badge", "Admin"));
     line.append(el("span", "", when(item.created_at)));
     if (item.hidden) line.append(el("span", "cm-badge", "Hidden, awaiting review"));
@@ -150,12 +167,17 @@
     var row = el("div", "cm-actions");
     var own = item.author_id === me.user_id;
     if (!own && !me.is_blocked) {
-      row.append(button("Report", "cm-link", async function () {
-        if (!confirm("Report this " + kind + " to the admin?")) return;
-        var report = {}; report[kind + "_id"] = item.id;
-        var r = await db().from("mc_reports").insert(report);
-        if (r.error && r.error.code !== "23505") throw r.error;
-        alert("Thank you. The admin will review it.");
+      row.append(button("Report", "cm-link", function () {
+        sheet("Report this " + kind, "Why are you reporting it? The admin will review it.", function (box, done) {
+          REASONS.forEach(function (reason) {
+            box.append(button(reason, "cm-choice", async function () {
+              var report = { reason: reason }; report[kind + "_id"] = item.id;
+              var r = await db().from("mc_reports").insert(report);
+              if (r.error && r.error.code !== "23505") throw r.error;
+              done("Report sent. Thank you for keeping the community safe.");
+            }));
+          });
+        });
       }));
     }
     if (own || me.is_admin) {
@@ -169,7 +191,7 @@
       row.append(button("Block user", "cm-link", async function () {
         if (!confirm("Stop " + item.author.display_name + " from posting?")) return;
         await run(db().rpc("mc_admin_block", { target: item.author_id, blocked: true }));
-        alert("User blocked. You can unblock them under Reports.");
+        alert("User blocked. You can unblock them under Admin.");
       }));
     }
     return row;
@@ -178,18 +200,27 @@
   /* ---------- channel list ---------- */
   async function list() {
     var s = screen("Community");
+    tint(channel);
+    var c = info(channel);
     var tabs = el("nav", "cm-tabs");
-    CHANNELS.forEach(function (c) {
-      var t = button(c[1], "cm-tab" + (c[0] === channel ? " on" : ""), function () { channel = c[0]; limit = PAGE; list(); });
-      tabs.append(t);
+    tabs.setAttribute("aria-label", "Subjects");
+    CHANNELS.forEach(function (t) {
+      var tab = button("", "cm-tab" + (t[0] === channel ? " on" : ""), function () { channel = t[0]; limit = PAGE; list(); });
+      tab.style.setProperty("--tab", t[3]);
+      tab.append(el("span", "cm-symbol", t[2]), el("span", "", t[1]));
+      tabs.append(tab);
     });
+    var hero = el("section", "cm-hero");
+    var mark = el("span", "cm-mark", c[2]);
+    mark.setAttribute("aria-hidden", "true");
+    hero.append(mark, el("h2", "", c[1]), el("p", "", c[4]));
+    if (!me.is_blocked) hero.append(button("Ask a question", "cm-ask", compose));
     var bar = el("div", "cm-bar");
-    if (!me.is_blocked) bar.append(button("New post", "cm-main", compose));
-    bar.append(button("Refresh", "cm-soft", list));
-    if (me.is_admin) bar.append(button("Reports", "cm-soft", reports));
+    bar.append(el("h3", "", "Latest discussions"), button("Refresh", "cm-link", list));
+    if (me.is_admin) bar.append(button("Admin", "cm-link", reports));
     var items = el("div");
     items.append(note("Loading..."));
-    s.box.append(tabs, bar);
+    s.box.append(tabs, hero, bar);
     if (me.is_blocked) s.box.append(note("You can read, but the admin has stopped you from posting."));
     s.box.append(items);
     try {
@@ -198,13 +229,13 @@
         .eq("channel", channel).order("created_at", { ascending: false }).limit(limit));
       if (s.stale()) return;
       items.textContent = "";
-      if (!posts.length) items.append(note("No posts here yet. Be the first to ask something."));
+      if (!posts.length) items.append(el("div", "cm-empty", "Nothing here yet. Ask the first " + c[1] + " question and get this subject started."));
       posts.forEach(function (p) {
         var card = el("button", "cm-card");
         card.type = "button";
         var n = (p.mc_replies && p.mc_replies[0] && p.mc_replies[0].count) || 0;
-        card.append(byline(p), el("h3", "", p.title), el("p", "cm-preview", p.body),
-          el("span", "cm-count", n + (n === 1 ? " reply" : " replies")));
+        card.append(byline(p), el("h4", "", p.title), el("p", "cm-preview", p.body),
+          el("span", "cm-count" + (n ? "" : " none"), n ? n + (n === 1 ? " reply" : " replies") : "Be the first to help"));
         card.addEventListener("click", function () { thread(p.id); });
         items.append(card);
       });
@@ -213,7 +244,7 @@
   }
 
   function compose() {
-    var label = CHANNELS.filter(function (c) { return c[0] === channel; })[0][1];
+    var label = info(channel)[1];
     var s = screen("New post in " + label, list);
     var title = el("input", "cm-field"); title.placeholder = "Title, e.g. How do I balance a ledger?"; title.maxLength = 120;
     var text = el("textarea", "cm-field"); text.placeholder = "Explain your question or idea"; text.maxLength = 4000; text.rows = 7;
@@ -248,7 +279,10 @@
       if (!post) { s.box.append(note("This post is no longer available.")); return; }
       var top = el("article", "cm-post");
       top.append(byline(post), el("h2", "", post.title), el("p", "cm-text", post.body), actions("post", post, list));
-      s.box.append(top, button("Refresh replies", "cm-soft", function () { thread(id); }));
+      var bar = el("div", "cm-bar");
+      bar.append(el("h3", "", replies.length + (replies.length === 1 ? " reply" : " replies")),
+        button("Refresh", "cm-link", function () { thread(id); }));
+      s.box.append(top, bar);
       replies.forEach(function (r) {
         var item = el("article", "cm-reply");
         item.append(byline(r), el("p", "cm-text", r.body), actions("reply", r, function () { thread(id); }));
@@ -270,12 +304,13 @@
 
   /* ---------- admin ---------- */
   async function reports() {
-    var s = screen("Reports", list);
+    var s = screen("Admin", list);
     s.box.append(note("Loading..."));
     try {
       var q = await run(db().rpc("mc_admin_queue"));
       if (s.stale()) return;
       s.box.textContent = "";
+      s.box.append(el("h3", "", "Reported posts and replies"));
       if (!q.reports.length) s.box.append(note("Nothing has been reported."));
       q.reports.forEach(function (r) {
         var item = el("article", "cm-reply");
@@ -290,7 +325,16 @@
             if (!confirm("Stop " + r.author + " from posting?")) return;
             await run(db().rpc("mc_admin_block", { target: r.author_id, blocked: true })); reports();
           }));
-        item.append(el("div", "cm-by", r.author + " · " + r.kind + " · reports: " + r.reports), el("p", "cm-text", r.text), row);
+        item.append(el("div", "cm-by", r.author + "'s " + r.kind + ", reported " + r.reports + (r.reports === 1 ? " time" : " times")),
+          el("p", "cm-note", "Reason: " + r.reasons), el("p", "cm-text", r.text), row);
+        s.box.append(item);
+      });
+      s.box.append(el("h3", "", "Bug reports"));
+      if (!q.bugs.length) s.box.append(note("No open bugs."));
+      q.bugs.forEach(function (g) {
+        var item = el("article", "cm-reply");
+        item.append(el("div", "cm-by", g.email || "Visitor"), el("p", "cm-text", g.message), el("p", "cm-note", g.device || ""),
+          button("Mark as fixed", "cm-soft", async function () { await run(db().rpc("mc_admin_bug_done", { item: g.id })); reports(); }));
         s.box.append(item);
       });
       if (q.blocked.length) s.box.append(el("h3", "", "Blocked users"));
@@ -304,11 +348,54 @@
     } catch (e) { failed(s, e, reports); }
   }
 
+  /* ---------- pop-up sheet (report reasons, bug report) ---------- */
+  function closeSheet() { var o = document.querySelector(".cm-overlay"); if (o) o.remove(); }
+  function sheet(title, text, fill) {
+    closeSheet();
+    var overlay = el("div", "cm-overlay");
+    var box = el("div", "cm-sheet");
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-label", title);
+    box.append(el("h2", "", title), el("p", "cm-note", text));
+    function done(message) {
+      box.textContent = "";
+      box.append(el("h2", "", "Sent"), el("p", "cm-note", message), button("Close", "cm-main", closeSheet));
+    }
+    fill(box, done);
+    box.append(button("Cancel", "cm-link", closeSheet));
+    overlay.addEventListener("click", function (e) { if (e.target === overlay) closeSheet(); });
+    overlay.append(box);
+    document.body.appendChild(overlay);
+  }
+  function bugReport() {
+    sheet("Report a bug", "What went wrong, and what were you doing when it happened?", function (box, done) {
+      var input = el("textarea", "cm-field"); input.rows = 5; input.maxLength = 2000;
+      input.setAttribute("aria-label", "Describe the bug");
+      var msg = el("p", "cm-error");
+      box.append(input, msg, button("Send bug report", "cm-main", async function () {
+        msg.textContent = "";
+        if (input.value.trim().length < 5) { msg.textContent = "Please describe the problem in a few words."; return; }
+        if (!db()) { msg.textContent = "Could not connect. Email pdwebappdevelopment@gmail.com instead."; return; }
+        try {
+          var device = (navigator.userAgent + " | " + window.innerWidth + "x" + window.innerHeight).slice(0, 300);
+          await run(db().from("mc_bugs").insert({ message: input.value.trim(), device: device }));
+          done("Thank you. Your bug report was sent to the developer.");
+        } catch (e) { msg.textContent = friendly(e); }
+      }));
+      setTimeout(function () { input.focus(); }, 50);
+    });
+  }
+
   /* ---------- hook into the app ---------- */
-  var nav = document.getElementById("communityButton");
-  if (nav) nav.addEventListener("click", function () {
+  function closeMenu() {
     document.getElementById("sidebar").classList.remove("open");
     document.getElementById("sidebarOverlay").classList.remove("show");
+  }
+  var bug = document.getElementById("bugButton");
+  if (bug) bug.addEventListener("click", function () { closeMenu(); bugReport(); });
+  var nav = document.getElementById("communityButton");
+  if (nav) nav.addEventListener("click", function () {
+    closeMenu();
     open();
   });
   ["homeButton", "newChatButton"].forEach(function (id) {
@@ -317,7 +404,7 @@
   });
   var hist = document.getElementById("mcHistList");
   if (hist) hist.addEventListener("click", close);
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
+  document.addEventListener("keydown", function (e) { if (e.key !== "Escape") return; if (document.querySelector(".cm-overlay")) closeSheet(); else close(); });
   function authChanged() { me = null; if (panel && panel.classList.contains("show")) open(); }
   window.addEventListener("mc-auth-changed", authChanged);
   var logout = document.getElementById("logoutButton");
