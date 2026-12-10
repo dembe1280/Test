@@ -110,6 +110,7 @@
   function screen(title, goBack, scrolls) {
     var mine = ++turn;
     chat = null;
+    if (panel) panel.classList.remove("ib-typing");
     titleEl.textContent = title;
     back = goBack || null;
     body.textContent = "";
@@ -342,6 +343,10 @@
       send.disabled = false;
       field.focus();
     }
+    // While typing the keyboard covers the home bar, so the extra bottom space is only for the resting state.
+    field.addEventListener("focus", function () { panel.classList.add("ib-typing"); });
+    field.addEventListener("blur", function () { setTimeout(function () { if (document.activeElement !== field) panel.classList.remove("ib-typing"); }, 250); });
+    send.addEventListener("mousedown", function (e) { e.preventDefault(); });   // keep the keyboard up when tapping Send
     send.addEventListener("click", submit);
     field.addEventListener("keydown", function (e) {
       if (e.key === "Enter" && !e.shiftKey && window.matchMedia("(pointer: fine)").matches) { e.preventDefault(); submit(); }
