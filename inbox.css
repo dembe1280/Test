@@ -1,0 +1,46 @@
+/* Mastercommerce private inbox. Reuses the Community look (community.css). Load after it. */
+.ib-panel { z-index: 510; }
+.ib-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ib-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 14px calc(24px + env(safe-area-inset-bottom, 0px)); }
+.ib-wrap { width: min(720px, 100%); margin: 0 auto; }
+
+.ib-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 0 10px; }
+.ib-top h2 { margin: 0 auto 0 0; font-size: 24px; }
+
+.ib-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 13px 0; text-align: left; background: transparent; color: inherit; border-bottom: 1px solid var(--line); }
+.ib-row .cm-avatar { flex: none; width: 42px; height: 42px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(128,128,128,.18); font-weight: 700; }
+.ib-mid { flex: 1; min-width: 0; }
+.ib-name { display: flex; align-items: baseline; gap: 8px; font-weight: 650; font-size: 15px; }
+.ib-name small { margin-left: auto; font-weight: 500; font-size: 12px; opacity: .6; white-space: nowrap; }
+.ib-last { margin: 2px 0 0; font-size: 13.5px; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ib-row.unread .ib-last { opacity: 1; font-weight: 600; }
+.ib-count, .ib-badge { flex: none; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: #d92d20; color: #fff; font-size: 11.5px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.ib-badge { margin-left: auto; }
+.ib-badge[hidden], .ib-dot[hidden] { display: none; }
+.ib-dot { position: absolute; top: 6px; right: 6px; width: 10px; height: 10px; border-radius: 50%; background: #d92d20; border: 2px solid #fff; }
+.menu-button { position: relative; }
+
+.ib-search { margin: 4px 0 8px; }
+
+.ib-bar { display: flex; align-items: center; justify-content: flex-end; padding: 2px 14px; font-size: 13px; }
+.ib-thread { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 14px; display: flex; flex-direction: column; gap: 6px; }
+.ib-thread > .ib-wrap { display: flex; flex-direction: column; gap: 6px; margin: 0 auto; width: min(720px, 100%); }
+.ib-msg { max-width: 82%; padding: 9px 13px; border-radius: 16px; background: rgba(128,128,128,.16); font-size: 15px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; align-self: flex-start; border-bottom-left-radius: 5px; }
+.ib-msg.mine { align-self: flex-end; background: #111; color: #fff; border-bottom-left-radius: 16px; border-bottom-right-radius: 5px; }
+.ib-meta { display: block; margin-top: 3px; font-size: 11px; opacity: .6; text-align: right; }
+.ib-compose { display: flex; align-items: flex-end; gap: 8px; padding: 8px 14px calc(10px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); }
+.ib-compose .cm-field { margin: 0; flex: 1; max-height: 120px; resize: none; }
+.ib-send { flex: none; width: 46px; height: 46px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #111; color: #fff; }
+.ib-send .cm-svg { width: 20px; height: 20px; }
+.ib-day { align-self: center; font-size: 11.5px; opacity: .55; margin: 6px 0 2px; }
+
+.ib-toast { position: fixed; z-index: 3500; left: 50%; top: calc(10px + env(safe-area-inset-top, 0px)); transform: translate(-50%, -140%); width: min(420px, calc(100% - 24px));
+  padding: 12px 14px; border-radius: 14px; background: #111; color: #fff; box-shadow: 0 8px 28px rgba(0,0,0,.3); text-align: left; transition: transform .25s ease; }
+.ib-toast.show { transform: translate(-50%, 0); }
+.ib-toast b { display: block; font-size: 14px; }
+.ib-toast span { display: block; margin-top: 2px; font-size: 13px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+body.dark .ib-msg.mine { background: #fff; color: #111; }
+body.dark .ib-send { background: #fff; color: #111; }
+body.dark .ib-toast { background: #fff; color: #111; }
+body.dark .ib-dot { border-color: #111; }
