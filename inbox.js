@@ -8,7 +8,8 @@
     back: "M19 12H5M11 6l-6 6 6 6",
     close: "M6 6l12 12M18 6L6 18",
     send: "M4 12l16-8-6 16-2-6z",
-    plus: "M12 5v14M5 12h14"
+    plus: "M12 5v14M5 12h14",
+    trash: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v6M14 11v6"
   };
   var POLL_MS = 15000;          // safety net in case the live connection drops
 
@@ -193,6 +194,7 @@
         return;
       }
       convos.forEach(function (c) {
+        var item = el("div", "ib-item");
         var row = el("button", "ib-row" + (c.unread ? " unread" : ""));
         row.type = "button";
         var mid = el("div", "ib-mid"), nm = el("div", "ib-name");
@@ -201,7 +203,11 @@
         row.append(avatar(c.display_name), mid);
         if (c.unread) row.append(el("span", "ib-count", c.unread > 99 ? "99+" : String(c.unread)));
         row.addEventListener("click", function () { openChat(c.other_id, c.display_name); });
-        list.append(row);
+        var del = button("", "ib-del", function () { return deleteChat(c.other_id, c.display_name, inbox); });
+        del.setAttribute("aria-label", "Delete chat with " + c.display_name);
+        del.append(icon("trash"));
+        item.append(row, del);
+        list.append(item);
       });
     } catch (e) { failed(s, e, inbox); }
   }
@@ -256,6 +262,7 @@
   }
   function addMessage(m, stick) {
     if (!chat || chat.seen[m.id]) return;
+    if (Date.parse(m.created_at) <= chat.after) return;     // hidden by Delete chat
     var pair = (m.sender_id === chat.id && m.recipient_id === me.user_id) ||
                (m.sender_id === me.user_id && m.recipient_id === chat.id);
     if (!pair) return;
@@ -275,6 +282,13 @@
     }, 300);
   }
 
+  async function deleteChat(otherId, otherName, after) {
+    if (!confirm("Delete your chat with " + otherName + "? It is removed from your inbox only. " + otherName + " keeps their copy.")) return;
+    await run(db().rpc("mc_clear_chat", { other: otherId }));
+    await loadSummary();
+    after();
+  }
+
   async function openChat(otherId, otherName) {
     var s = screen(otherName || "Chat", inbox, false);
     names[otherId] = otherName;
@@ -292,18 +306,20 @@
     body.append(bar, thread, compose);
     wrap.append(note("Loading..."));
 
-    chat = { id: otherId, name: otherName, seen: {}, ticks: {}, last: 0, day: "", thread: thread, wrap: wrap };
+    chat = { id: otherId, name: otherName, seen: {}, ticks: {}, last: 0, after: 0, day: "", thread: thread, wrap: wrap };
     var mine = chat;
     try {
       var pair = "and(sender_id.eq." + me.user_id + ",recipient_id.eq." + otherId + "),and(sender_id.eq." + otherId + ",recipient_id.eq." + me.user_id + ")";
       var results = await Promise.all([
         run(db().from("mc_messages").select("id,sender_id,recipient_id,body,created_at,read_at")
           .or(pair).order("id", { ascending: false }).limit(100)),
-        run(db().from("mc_dm_blocks").select("blocked").eq("blocked", otherId))
+        run(db().from("mc_dm_blocks").select("blocked").eq("blocked", otherId)),
+        run(db().from("mc_dm_clears").select("cleared_at").eq("other_id", otherId).maybeSingle())
       ]);
       if (s.stale() || chat !== mine) return;
       wrap.textContent = "";
-      var rows = results[0].reverse();
+      chat.after = results[2] && results[2].cleared_at ? Date.parse(results[2].cleared_at) : 0;
+      var rows = results[0].reverse().filter(function (m) { return Date.parse(m.created_at) > chat.after; });
       if (!rows.length) wrap.append(el("div", "cm-empty", "Say hello to " + otherName + ". Only the two of you can see this chat."));
       var emptyNote = !rows.length ? wrap.lastChild : null;
       rows.forEach(function (m) { addMessage(m, false); });
@@ -311,6 +327,8 @@
       thread.scrollTop = thread.scrollHeight;
       markRead(otherId);
 
+      var delBtn = button("Delete chat", "cm-link", function () { return deleteChat(otherId, otherName, inbox); });
+      bar.append(delBtn);
       var blocked = results[1].length > 0;
       var blockBtn = button(blocked ? "Unblock" : "Block this person", "cm-link", async function () {
         if (!blocked) {
