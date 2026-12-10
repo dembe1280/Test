@@ -28,7 +28,13 @@
 .ib-msg { max-width: 82%; padding: 9px 13px; border-radius: 16px; background: rgba(128,128,128,.16); font-size: 15px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; align-self: flex-start; border-bottom-left-radius: 5px; }
 .ib-msg.mine { align-self: flex-end; background: #111; color: #fff; border-bottom-left-radius: 16px; border-bottom-right-radius: 5px; }
 .ib-meta { display: block; margin-top: 3px; font-size: 11px; opacity: .6; text-align: right; }
-.ib-compose { display: flex; align-items: flex-end; gap: 8px; padding: 8px 14px calc(10px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); }
+.ib-compose { display: flex; align-items: flex-end; gap: 8px; padding: 8px 14px calc(14px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); }
+/* Installed app (home screen): the page has no browser bar, so lift the box clear of the iPhone home bar.
+   The page does not use viewport-fit=cover, so env() reports 0 here and a fixed minimum is needed. */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  .ib-compose { padding-bottom: max(calc(14px + env(safe-area-inset-bottom, 0px)), 34px); }
+  .ib-panel.ib-typing .ib-compose { padding-bottom: 10px; }  /* keyboard is open, no home bar in the way */
+}
 .ib-compose .cm-field { margin: 0; flex: 1; max-height: 120px; resize: none; }
 .ib-send { flex: none; width: 46px; height: 46px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #111; color: #fff; }
 .ib-send .cm-svg { width: 20px; height: 20px; }
