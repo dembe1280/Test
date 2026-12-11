@@ -69,6 +69,21 @@
   window.addEventListener("mc-auth-changed", function () { setTimeout(refresh, 300); });
   refresh();
 
+  /* permanently delete the signed-in user's account */
+  async function deleteAccount() {
+    var sb = window.MC && window.MC.client;
+    if (!sb) { alert("Please check your connection and try again."); return; }
+    var typed = prompt("This permanently deletes your account and its data. Type DELETE to confirm.");
+    if (typed === null || typed.trim() !== "DELETE") return;
+    try {
+      var r = await sb.rpc("mc_delete_account");
+      if (r.error) throw r.error;
+    } catch (e) { alert("Your account was not deleted. Please try again."); return; }
+    try { await sb.auth.signOut({ scope: "local" }); localStorage.clear(); } catch (e) {}
+    alert("Your account has been deleted.");
+    location.reload();
+  }
+
   /* the pop-up panel */
   var overlay = null;
   function closeSheet() { if (overlay) { overlay.remove(); overlay = null; } }
@@ -98,7 +113,7 @@
       el("hr"),
       link(PATH.shield, "Privacy Policy", "privacy.html"),
       link(PATH.doc, "Terms of Use", "terms.html"));
-    if (named) sheet.append(el("hr"), item(PATH.out, "Log out", function () { press("logoutButton"); }));
+    if (named) sheet.append(el("hr"), item(PATH.out, "Log out", function () { press("logoutButton"); }), item(PATH.out, "Delete account", deleteAccount));
     overlay.addEventListener("click", function (e) { if (e.target === overlay) closeSheet(); });
     overlay.append(sheet);
     document.body.appendChild(overlay);
