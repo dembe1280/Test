@@ -99,48 +99,177 @@
     a.append(icon(path), el("span", "", text));
     return a;
   }
-  function premiumSheet() {
+  /* ================= Premium: plans popup, Free credits and countdown =================
+     All limits are enforced by the backend. This code only displays what the server says. */
+  var PLAN_DEFAULTS = { monthly: 29, annual: 399 };
+  var st = { loaded: false, premium: false, plan: null, periodEnd: null, limit: 30, used: 0, remaining: 30, resetAt: null, pricing: null };
+  var plans = null, refreshing = false;
+
+  function rand(n) { return "R" + Number(n).toLocaleString("en-ZA"); }
+  function fmtLeft(ms) {
+    var t = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60;
+    return h > 0 ? h + "h " + String(m).padStart(2, "0") + "m" : m + "m " + String(sec).padStart(2, "0") + "s";
+  }
+  function applyStatus(d) {
+    st.loaded = true; st.premium = !!d.premium; st.pricing = d.pricing || st.pricing;
+    if (d.premium) {
+      var sub = d.subscription || {}; st.plan = sub.plan || null;
+      st.periodEnd = Date.now() + Math.max(0, Number(d.seconds_until_expiry || 0)) * 1000;
+      st.resetAt = null;
+    } else {
+      var u = d.usage || {};
+      st.limit = Number(u.allowance || 30); st.used = Number(u.used || 0); st.remaining = Number(u.remaining == null ? st.limit : u.remaining);
+      /* the server tells us how many seconds are left; the device clock is never trusted */
+      st.resetAt = u.seconds_until_reset == null ? null : Date.now() + Number(u.seconds_until_reset) * 1000;
+      st.periodEnd = null;
+    }
+    paint();
+  }
+  async function refreshPlan() {
+    var mc = window.MC;
+    if (!mc || !mc.premium || refreshing) return;
+    refreshing = true;
+    try {
+      if (!(await mc.isLoggedIn())) { st.loaded = false; paint(); return; }
+      applyStatus(await mc.premium.status());
+    } catch (e) { /* keep the last known state */ }
+    finally { refreshing = false; }
+  }
+
+  /* small credits line under the account row (Free users only) */
+  var pill = el("button", "mn-credits"); pill.type = "button"; pill.hidden = true;
+  account.after(pill);
+  pill.addEventListener("click", function () { openPlans(false); });
+
+  function paint() {
+    pill.hidden = !(st.loaded);
+    if (st.loaded) {
+      if (st.premium) { pill.textContent = "Premium \u00b7 unlimited AI"; pill.className = "mn-credits is-premium"; }
+      else {
+        var left = st.resetAt ? st.resetAt - Date.now() : 0;
+        pill.className = "mn-credits" + (st.remaining <= 0 ? " is-empty" : "");
+        pill.textContent = st.remaining + " / " + st.limit + " free credits" + (st.resetAt && left > 0 && st.used > 0 ? " \u00b7 resets in " + fmtLeft(left) : "");
+      }
+    }
+    if (plans) {
+      if (plans.timer) {
+        var ms = st.resetAt ? st.resetAt - Date.now() : 0;
+        plans.timer.textContent = ms > 0 ? fmtLeft(ms) : "Available now";
+      }
+      plans.monthlyPrice.textContent = rand((st.pricing && st.pricing.monthly_zar) || PLAN_DEFAULTS.monthly);
+      plans.annualPrice.textContent = rand((st.pricing && st.pricing.annual_zar) || PLAN_DEFAULTS.annual);
+    }
+  }
+  setInterval(function () {
+    paint();
+    if (st.loaded && !st.premium && st.resetAt && Date.now() >= st.resetAt) { st.resetAt = null; refreshPlan(); }
+    if (st.loaded && st.premium && st.periodEnd && Date.now() >= st.periodEnd) refreshPlan();
+  }, 1000);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) refreshPlan(); });
+  window.addEventListener("focus", refreshPlan);
+  window.addEventListener("mc-auth-changed", function () { setTimeout(refreshPlan, 400); });
+  window.addEventListener("mc-premium-updated", function () { setTimeout(refreshPlan, 300); });
+  setTimeout(refreshPlan, 1200);
+
+  /* When the backend refuses an AI request because the Free credits are used up, show the popup.
+     Closing the popup changes nothing: the next request is refused again by the server. */
+  var nativeFetch = window.fetch;
+  if (nativeFetch) {
+    window.fetch = function (input) {
+      var p = nativeFetch.apply(this, arguments);
+      try {
+        var u = typeof input === "string" ? input : (input && input.url) || "";
+        if (/\/api\/chat(\?|$)/.test(u)) {
+          p.then(function (res) {
+            if (res.status === 429) {
+              res.clone().json().then(function (b) {
+                if (b && b.code === "USAGE_LIMIT" && !st.premium) {
+                  st.loaded = true; st.premium = false; st.remaining = 0; st.used = Number(b.used || st.limit);
+                  st.resetAt = b.seconds_until_reset == null ? null : Date.now() + Number(b.seconds_until_reset) * 1000;
+                  openPlans(true);
+                }
+              }).catch(function () {});
+            } else if (res.ok) { setTimeout(refreshPlan, 2000); setTimeout(refreshPlan, 12000); }
+          }).catch(function () {});
+        }
+      } catch (e) {}
+      return p;
+    };
+  }
+
+  /* the Premium popup: used for "Free Usage Limit Reached" and from the account menu */
+  function closePlans() {
+    if (plans) { plans.root.remove(); plans = null; document.removeEventListener("keydown", plansKey); }
+  }
+  function plansKey(e) { if (e.key === "Escape") closePlans(); }
+  function planCard(key, name, per, best) {
+    var card = el("div", "mp-plan" + (best ? " is-best" : ""));
+    if (best) card.append(el("span", "mp-badge", "12 months"));
+    var price = el("span", "mp-price");
+    var amount = el("strong", "", rand(PLAN_DEFAULTS[key]));
+    price.append(amount, el("small", "", " / " + per));
+    var list = el("ul", "mp-list");
+    ["Unlimited AI access", "No 5-hour limit", "Renew only when you choose"].forEach(function (t) { list.append(el("li", "", t)); });
+    var btn = el("button", "mp-buy", "");
+    btn.type = "button";
+    card.append(el("span", "mp-gem", ""), el("span", "mp-name", name), price, list, btn);
+    return { card: card, price: amount, btn: btn };
+  }
+  function openPlans(limitReached) {
     var mc = window.MC;
     if (!mc || !mc.premium) { alert("Please refresh the app and try again."); return; }
-    closeSheet(); closeMenu();
-    var panel = el("div", "mn-overlay"), card = el("section", "mn-sheet");
-    card.setAttribute("role", "dialog"); card.setAttribute("aria-label", "Mastercommerce Premium");
-    card.append(el("div", "mn-grab"), el("h2", "", "Mastercommerce Premium"));
-    var info = el("p", "mn-note", "Loading your plan…");
-    var monthly = el("button", "mn-item", "Subscribe monthly"); monthly.type = "button";
-    var annual = el("button", "mn-item", "Subscribe annually"); annual.type = "button";
-    var cancel = el("button", "mn-item", "Cancel auto-renewal"); cancel.type = "button"; cancel.hidden = true;
-    var close = el("button", "mn-item", "Close"); close.type = "button";
-    function busy(on) { monthly.disabled = annual.disabled = on; }
-    async function buy(plan) {
-      busy(true); info.textContent = "Opening secure Paystack checkout…";
-      try { await mc.premium.checkout(plan); }
-      catch (e) { info.textContent = e.message || "Could not start checkout."; busy(false); }
+    if (st.premium && limitReached) return;           /* Premium users never see the limit popup */
+    closeSheet(); closeMenu(); closePlans();
+    var root = el("div", "mp-overlay"), card = el("section", "mp-card");
+    card.setAttribute("role", "dialog"); card.setAttribute("aria-modal", "true");
+    var close = el("button", "mp-x", "\u00d7"); close.type = "button"; close.setAttribute("aria-label", "Close");
+    var logo = el("div", "mp-logo", "M");
+    var heading = el("h2", "mp-title"), sub = el("p", "mp-sub");
+    card.append(close, logo, heading, sub);
+
+    var timerBox = null, timer = null;
+    if (limitReached || (st.loaded && !st.premium && st.remaining <= 0)) {
+      heading.textContent = "Free Usage Limit Reached";
+      sub.textContent = "You\u2019ve used your free " + st.limit + " credits.";
+      var lead = el("p", "mp-lead", "Your free usage will restart in:");
+      timerBox = el("div", "mp-timer");
+      var clock = el("span", "mp-clock", ""); timer = el("strong", "", "\u2026");
+      timerBox.append(clock, timer); card.append(lead, timerBox);
+    } else if (st.loaded && st.premium) {
+      heading.textContent = "Premium is active";
+      sub.textContent = "Unlimited AI access" + (st.periodEnd ? " until " + new Date(st.periodEnd).toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" }) : "") + ". Renewal is manual.";
+    } else {
+      heading.textContent = "Mastercommerce Premium";
+      sub.textContent = st.loaded ? st.remaining + " of " + st.limit + " free credits left." : "Unlimited AI access.";
     }
-    monthly.addEventListener("click", function () { buy("monthly"); });
-    annual.addEventListener("click", function () { buy("annual"); });
-    cancel.addEventListener("click", async function () {
-      if (!confirm("Cancel future automatic renewals? Your Premium access remains until the paid period ends.")) return;
-      cancel.disabled = true;
-      try { await mc.premium.cancel(); info.textContent += " · Auto-renewal cancelled."; cancel.hidden = true; }
-      catch (e) { info.textContent = e.message || "Could not cancel renewal."; cancel.disabled = false; }
-    });
-    close.addEventListener("click", function () { panel.remove(); });
-    card.append(info, monthly, annual, cancel, close); panel.appendChild(card);
-    panel.addEventListener("click", function (e) { if (e.target === panel) panel.remove(); });
-    document.body.appendChild(panel);
-    mc.premium.status().then(function (d) {
-      var sub = d.subscription || {}, u = d.usage || {};
-      info.textContent = (d.premium ? "Premium active · " + (sub.plan || "subscription") : "Free plan") +
-        " · Usage: " + Number(u.used || 0) + "/" + Number(u.allowance || 0) + " credits" +
-        (u.period_end ? " · Resets " + new Date(u.period_end).toLocaleDateString() : "");
-      monthly.textContent = "Subscribe monthly · R" + Number(d.pricing?.monthly_zar || 0).toLocaleString("en-ZA");
-      annual.textContent = "Subscribe annually · R" + Number(d.pricing?.annual_zar || 0).toLocaleString("en-ZA");
-      if (d.premium) { monthly.hidden = true; annual.hidden = true; }
-      cancel.hidden = !d.can_cancel;
-      if (d.cancel_at_period_end) info.textContent += " · Renewal already cancelled.";
-    }).catch(function (e) { info.textContent = e.message || "Could not load plan details."; });
+    card.append(el("hr", "mp-rule"));
+    var up = el("h3", "mp-up"); up.append(el("span", "mp-crown", ""), document.createTextNode(st.premium ? "Renew or extend" : "Upgrade to Premium"));
+    card.append(up);
+    if (!st.premium) card.append(el("p", "mp-desc", "Get unlimited access to Mastercommerce AI."));
+
+    var mo = planCard("monthly", "Monthly", "month", false), an = planCard("annual", "Annual", "year", true);
+    mo.btn.textContent = st.premium ? "Renew Monthly" : "Get Monthly"; an.btn.textContent = st.premium ? "Renew Annual" : "Get Annual";
+    mo.btn.className += " is-dark"; an.btn.className += " is-accent";
+    var grid = el("div", "mp-plans"); grid.append(mo.card, an.card);
+    var msg = el("p", "mp-msg"); msg.setAttribute("aria-live", "polite");
+    var foot = el("p", "mp-foot", "Secure checkout by Paystack. One-time payment, never charged automatically.");
+    card.append(grid, msg, foot); root.append(card); document.body.append(root);
+    plans = { root: root, timer: timer, monthlyPrice: mo.price, annualPrice: an.price };
+    document.addEventListener("keydown", plansKey);
+
+    close.addEventListener("click", closePlans);
+    root.addEventListener("click", function (e) { if (e.target === root) closePlans(); });
+    async function buy(plan) {
+      mo.btn.disabled = an.btn.disabled = true; msg.textContent = "Opening secure Paystack checkout\u2026";
+      try { await mc.premium.checkout(plan); }
+      catch (e) { msg.textContent = (e && e.message) || "Could not start checkout."; mo.btn.disabled = an.btn.disabled = false; }
+    }
+    mo.btn.addEventListener("click", function () { buy("monthly"); });
+    an.btn.addEventListener("click", function () { buy("annual"); });
+    paint();
+    refreshPlan().then(function () { if (plans && plans.root === root) paint(); });
   }
+  function premiumSheet() { openPlans(false); }
 
   account.addEventListener("click", function () {
     closeSheet();
