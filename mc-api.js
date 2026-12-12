@@ -65,7 +65,10 @@
       '<input id="mc-last" type="text" autocomplete="family-name" placeholder="Surname" style="' + field + '">' +
       "</div>" +
       '<input id="mc-email" type="email" autocomplete="email" placeholder="Email" style="' + field + '">' +
-      '<input id="mc-pass" type="password" autocomplete="current-password" placeholder="Password (min 6 characters)" style="' + field + 'margin-bottom:14px">' +
+      '<div style="position:relative;margin-bottom:14px">' +
+      '<input id="mc-pass" type="password" autocomplete="current-password" placeholder="Password (min 6 characters)" style="' + field + 'margin-bottom:0;padding-right:46px">' +
+      '<button type="button" id="mc-eye" aria-label="Show password" aria-pressed="false" style="position:absolute;top:0;right:0;width:44px;height:100%;display:flex;align-items:center;justify-content:center;background:none;border:0;padding:0;cursor:pointer;color:#555"></button>' +
+      "</div>" +
       '<button type="button" id="mc-go" style="width:100%;padding:12px;margin-bottom:10px;font-size:16px;font-weight:600;border:0;border-radius:8px;background:#1a56db;color:#fff;cursor:pointer"></button>' +
       '<button type="button" id="mc-switch" style="width:100%;padding:8px;font-size:14px;background:none;border:none;color:#1a56db;cursor:pointer"></button>' +
       '<button type="button" id="mc-forgot" style="width:100%;padding:6px;font-size:13px;background:none;border:none;color:#666;cursor:pointer">Forgot password?</button>' +
@@ -144,6 +147,18 @@
         busy(false);
       }
     }
+
+    /* show / hide password (the eye) */
+    var EYE = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+    var EYE_OFF = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.5 6.6A17 17 0 0 0 2 12s3.6 7 10 7a10.5 10.5 0 0 0 4.2-.9"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+    $("mc-eye").innerHTML = EYE;
+    $("mc-eye").addEventListener("click", function () {
+      var input = $("mc-pass"), show = input.type === "password";
+      input.type = show ? "text" : "password";
+      $("mc-eye").innerHTML = show ? EYE_OFF : EYE;
+      $("mc-eye").setAttribute("aria-label", show ? "Hide password" : "Show password");
+      $("mc-eye").setAttribute("aria-pressed", show ? "true" : "false");
+    });
 
     $("mc-go").addEventListener("click", submit);
     $("mc-switch").addEventListener("click", function () { setMode(mode === "signup" ? "login" : "signup"); });
