@@ -1,0 +1,7 @@
+# Mastercommerce - robots.txt
+# Everything public is open to search engines. Only the private API is blocked.
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://mastercommerce.site/sitemap.xml
