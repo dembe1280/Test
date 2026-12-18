@@ -144,12 +144,12 @@
 <!-- Main CSS -->
 <link
     rel="stylesheet"
-    href="style.css"
+    href="style.css?v=20261218a"
 >
 <link rel="stylesheet" href="community.css?v=20261209c">
 <link rel="stylesheet" href="menu.css?v=20261209e">
 <link rel="stylesheet" href="inbox.css?v=3">
-<link rel="stylesheet" href="whatsapp-promo.css?v=1">
+<link rel="stylesheet" href="whatsapp-promo.css?v=2">
 </head>
 <body>
 <noscript>
@@ -344,7 +344,10 @@
     </nav>
     <!-- CHAT HISTORY (saved per user) -->
     <section class="mc-hist" id="mcHist" aria-label="Chat history">
-        <div class="mc-hist-title">Chat history</div>
+        <div class="mc-hist-head">
+            <div class="mc-hist-title">Chat history</div>
+            <button id="mcHistClear" class="mc-hist-clear" type="button" hidden>Clear all</button>
+        </div>
         <div id="mcHistList" class="mc-hist-list"></div>
     </section>
     <!-- SIDEBAR BOTTOM -->
@@ -1160,12 +1163,12 @@
 <!-- Existing Accounting + Economics + Mathematics knowledge -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
 <script src="mc-api.js?v=20261211-premium"></script>
-<script src="script.js?v=20261217d"></script>
+<script src="script.js?v=20261218a"></script>
 <!-- Business Studies knowledge -->
 <script src="business.js"></script>
 <script src="community.js?v=20261209c"></script>
 <script src="menu.js?v=20261211-premium"></script>
 <script src="inbox.js?v=3"></script>
-<script src="whatsapp-promo.js?v=1"></script>
+<script src="whatsapp-promo.js?v=2"></script>
 </body>
 </html>

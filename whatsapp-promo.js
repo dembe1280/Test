@@ -35,7 +35,7 @@
     var nav = document.querySelector("#sidebar .sidebar-nav");
     if (!nav || nav.querySelector(".wa-menu")) return;
     var a = openLink(el("a", "wa-menu"));
-    a.append(waIcon(), el("span", "", "Chat on WhatsApp"));
+    a.append(waIcon(), el("span", "", "Chat with AI Tutor on WhatsApp"));
     a.addEventListener("click", function () { var s = read(); s.done = true; write(s); hide(); });
     var fresh = nav.querySelector(".mn-new");
     if (fresh) fresh.after(a); else nav.prepend(a);

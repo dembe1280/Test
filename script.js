@@ -16411,6 +16411,7 @@ document.addEventListener("DOMContentLoaded", () => {
     ========================================================= */
 
     const mcHistList = document.getElementById("mcHistList");
+    const mcHistClearBtn = document.getElementById("mcHistClear");
     const mcUserBox = document.getElementById("mcUserBox");
     const mcLoginBtn = document.getElementById("loginButton");
     const mcLogoutBtn = document.getElementById("logoutButton");
@@ -16587,6 +16588,7 @@ document.addEventListener("DOMContentLoaded", () => {
     function mcHistMessage(text) {
         if (!mcHistList) return;
         mcHistList.innerHTML = "";
+        if (mcHistClearBtn) mcHistClearBtn.hidden = true;
         const d = document.createElement("div");
         d.className = "mc-hist-empty";
         d.textContent = text;
@@ -16608,6 +16610,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         if (!rows.length) { mcHistMessage("Your chats will appear here."); return; }
         mcHistList.innerHTML = "";
+        if (mcHistClearBtn) mcHistClearBtn.hidden = false;
         rows.forEach(r => {
             const item = document.createElement("div");
             item.className = "mc-hist-item";
@@ -16680,6 +16683,39 @@ document.addEventListener("DOMContentLoaded", () => {
         if (mcAccState.chatId === id) { clearTimeout(mcAccState.saveTimer); mcAccState.saveTimer = 0; mcResetChatScreen(); }
         mcHistRefresh();
     }
+
+    /* delete EVERY saved chat of the logged-in learner (the "Clear all" button in the menu) */
+    async function mcClearAllChats() {
+        if (!mcAccState.user || !window.MC || !window.MC.client) return;
+        if (!window.confirm("Delete ALL your chat history? This cannot be undone.")) return;
+        clearTimeout(mcAccState.saveTimer);
+        mcAccState.saveTimer = 0;
+        try { await mcAccState.chain; } catch (e) { /* ignore */ }
+        const client = window.MC.client;
+        try {
+            let lastFirst = null;
+            for (let round = 0; round < 40; round++) {
+                const { data, error } = await client.from("mc_chats").select("id").limit(200);
+                if (error) throw error;
+                const ids = (data || []).map(r => r.id);
+                if (!ids.length) break;
+                if (ids[0] === lastFirst) throw new Error("Chats were not deleted");
+                lastFirst = ids[0];
+                const del = await client.from("mc_chats").delete().in("id", ids);
+                if (del.error) throw del.error;
+            }
+        } catch (e) {
+            console.warn("Could not clear chat history:", e);
+            mcWelcomeToast("Could not clear all chats. Please try again.");
+            mcHistRefresh();
+            return;
+        }
+        mcResetChatScreen();
+        mcHistRefresh();
+        mcWelcomeToast("Chat history cleared.");
+    }
+
+    if (mcHistClearBtn) mcHistClearBtn.addEventListener("click", mcClearAllChats);
 
     /* ---------- who is logged in ---------- */
     async function mcAccountRefresh() {

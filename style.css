@@ -2632,6 +2632,22 @@ body.dark .msg-listen.on {
 
 .mc-hist-empty { padding: 8px 14px; font-size: 13px; opacity: .6; line-height: 1.45; }
 
+.mc-hist-head { display: flex; align-items: center; justify-content: space-between; padding-right: 6px; }
+
+.mc-hist-clear {
+    flex: none;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    opacity: .65;
+}
+
+.mc-hist-clear:hover { opacity: 1; background: rgba(128, 128, 128, .14); }
+.mc-hist-clear[hidden] { display: none; }
+
 .mc-userbox {
     padding: 10px 14px 6px;
     font-size: 13px;
