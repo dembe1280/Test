@@ -9,7 +9,7 @@
   var URL = "https://wa.me/" + NUMBER + "?text=" + encodeURIComponent(MESSAGE);
   var KEY = "mc_wa_promo";                          // remembers the learner's choice on this device
   var LATER_DAYS = 7;                               // "Maybe later" / close: show again after this many days
-  var DELAY_MS = 4000;
+  var DELAY_MS = 3000;
 
   function read() { try { return JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { return {}; } }
   function write(o) { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {} }
@@ -51,37 +51,44 @@
   }
   function later() { write({ until: Date.now() + LATER_DAYS * 86400000 }); hide(); }
 
+  /* the pill sits centred between "Ask. Explore. Understand" and the input box,
+     and is only visible while the welcome screen is showing (never over a conversation) */
+  function place() {
+    if (!card) return;
+    var ws = document.getElementById("welcomeScreen");
+    var inp = document.querySelector(".input-area");
+    var visible = ws && ws.offsetParent !== null && ws.style.display !== "none" && !document.querySelector(".message-row");
+    var sub = visible && (ws.querySelector(".welcome-content p") || ws.querySelector(".ink-underline"));
+    if (!visible || !inp || !sub) { card.classList.remove("is-open"); return; }
+    var top = sub.getBoundingClientRect().bottom, bottom = inp.getBoundingClientRect().top;
+    if (bottom - top < 90) { card.classList.remove("is-open"); return; }   // not enough room (tiny / landscape screens)
+    card.style.top = Math.round((top + bottom) / 2) + "px";
+    card.classList.add("is-open");
+  }
+
   function show() {
     if (card || !shouldShow()) return;
     if (document.getElementById("mc-login") || document.querySelector(".mp-overlay")) { setTimeout(show, 8000); return; }  // never on top of login / Premium popup
     card = el("div", "wa-card");
-    card.setAttribute("role", "dialog");
-    card.setAttribute("aria-label", "Mastercommerce is now on WhatsApp");
+    card.setAttribute("role", "region");
+    card.setAttribute("aria-label", "Mastercommerce is also on WhatsApp");
 
     var icon = el("div", "wa-icon"); icon.setAttribute("aria-hidden", "true"); icon.append(waIcon());
-    var txt = el("div");
-    txt.append(
-      el("h3", "wa-title", "We\u2019re now on WhatsApp!"),
-      el("p", "wa-text", "Get the same AI help with Accounting, Economics, Maths and Business Studies by chatting to Mastercommerce on WhatsApp.")
-    );
-    txt.append(
-      el("p", "wa-num", PRETTY)
-    );
-    var row = el("div", "wa-row"); row.append(icon, txt);
+    var info = el("div", "wa-info");
+    info.append(el("p", "wa-title", "We\u2019re on WhatsApp"), el("p", "wa-num", PRETTY));
+
+    var go = openLink(el("a", "wa-go", "Chat"));
+    go.setAttribute("aria-label", "Chat with Mastercommerce on WhatsApp");
+    go.addEventListener("click", function () { var s = read(); s.done = true; write(s); setTimeout(hide, 300); });
 
     var close = el("button", "wa-close", "\u00d7"); close.type = "button"; close.setAttribute("aria-label", "Close");
     close.addEventListener("click", later);
 
-    var go = openLink(el("a", "wa-go"));
-    go.append(waIcon(), el("span", "", "Chat on WhatsApp"));
-    go.addEventListener("click", function () { var s = read(); s.done = true; write(s); setTimeout(hide, 300); });
-
-    var skip = el("button", "wa-later", "Maybe later"); skip.type = "button";
-    skip.addEventListener("click", later);
-
-    card.append(close, row, go, skip);
+    card.append(icon, info, go, close);
     document.body.appendChild(card);
-    requestAnimationFrame(function () { requestAnimationFrame(function () { if (card) card.classList.add("is-open"); }); });
+    place();
+    var t = setInterval(function () { if (!card) clearInterval(t); else place(); }, 600);
+    window.addEventListener("resize", place);
   }
 
   /* ---------- start ---------- */
