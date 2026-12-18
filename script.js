@@ -13924,7 +13924,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     async function qpCloudAll() {
-        const res = await qpFetch("papers?select=id,title,subject,type,grade,year,name,mime,size,chunks,added&order=added.desc", {}, 20000);
+        const res = await qpFetch("papers?select=id,title,subject,type,grade,year,name,mime,size,chunks,added,storage_path&order=added.desc", {}, 20000);
         return res.json();
     }
 
@@ -13957,6 +13957,27 @@ document.addEventListener("DOMContentLoaded", () => {
     async function qpCloudFile(meta, onProgress) {
         const cached = await qpLocalFile("cache:" + meta.id);
         if (cached) return cached;
+        if (meta.storage_path) {
+            /* collected paper: the file is in private Storage; ask for a short-lived link, then download it */
+            const lr = await fetch(MC_CLOUD.url.replace(/\/+$/, "") + "/functions/v1/paper-file", {
+                method: "POST", headers: qpHeaders({ "Content-Type": "application/json" }), body: JSON.stringify({ id: meta.id })
+            });
+            if (!lr.ok) throw new Error("This paper is not available right now.");
+            const link = await lr.json();
+            if (!link || !link.url) throw new Error("This paper is not available right now.");
+            const fr = await fetch(link.url);
+            if (!fr.ok) throw new Error("This paper is not available right now.");
+            const sz = Number(fr.headers.get("content-length") || meta.size || 0);
+            let data;
+            if (fr.body && fr.body.getReader && sz) {
+                const rd = fr.body.getReader(), got = []; let n = 0;
+                for (;;) { const { done, value } = await rd.read(); if (done) break; got.push(value); n += value.length; if (onProgress) onProgress(Math.min(1, n / sz)); }
+                const all = new Uint8Array(n); let o = 0; got.forEach(g => { all.set(g, o); o += g.length; });
+                data = all.buffer;
+            } else { data = await fr.arrayBuffer(); }
+            try { await qpLocalPutFile("cache:" + meta.id, data); } catch (e) { /* caching is optional */ }
+            return { id: meta.id, data };
+        }
         const total = Math.max(1, meta.chunks || 1);
         const parts = [];
         let got = 0;
