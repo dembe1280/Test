@@ -28,6 +28,8 @@ const files = [
   "menu.css",
   "inbox.js",
   "inbox.css",
+  "whatsapp-promo.js",
+  "whatsapp-promo.css",
   "privacy.html",
   "terms.html",
   "manifest.json",
