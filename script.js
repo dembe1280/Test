@@ -5610,7 +5610,17 @@ document.addEventListener("DOMContentLoaded", () => {
         addMessage(escapeHtml(question), "user");
         questionInput.value = "";
         autoResizeInput();
-        mcRespond(question, addThinkingMessage());
+        const thinkingRow = addThinkingMessage();
+        /* "Economics P1 Nov 2025" style requests are answered from the papers library; everything else goes to the AI */
+        if (typeof mcPaperRequest === "function" && mcPaperQuickHint(question)) {
+            mcPaperRequest(question).then(res => {
+                if (!res) { mcRespond(question, thinkingRow); return; }
+                mcShowAnswer(thinkingRow, res.html);
+                if (res.open) res.open();
+            }).catch(() => mcRespond(question, thinkingRow));
+            return;
+        }
+        mcRespond(question, thinkingRow);
     }
 
 
@@ -14388,8 +14398,22 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     async function qpCloudAll() {
-        const res = await qpFetch("papers?select=id,title,subject,type,grade,year,name,mime,size,chunks,added,storage_path&order=added.desc", {}, 20000);
-        return res.json();
+        /* The server returns at most ~1000 rows per request, so read the table page by page
+           (otherwise the oldest papers silently disappear once there are more than 1000). */
+        const base = "id,title,subject,type,grade,year,name,mime,size,chunks,added,storage_path";
+        const pull = async select => {
+            const all = [];
+            for (let off = 0; off < 50000;) {
+                const res = await qpFetch(`papers?select=${select}&order=added.desc,id.asc&limit=1000&offset=${off}`, {}, 30000);
+                const part = await res.json();
+                if (!Array.isArray(part) || !part.length) break;
+                all.push(...part);
+                off += part.length;
+            }
+            return all;
+        };
+        try { return await pull(base + ",session,paper_no,language,ready"); }
+        catch (e) { if (e && e.network) throw e; return pull(base); }   /* older database without the extra columns */
     }
 
     async function qpCloudPut(meta, data, onProgress) {
@@ -14466,7 +14490,12 @@ document.addEventListener("DOMContentLoaded", () => {
     /* ----- what the rest of the add-on calls ----- */
 
     async function qpAll() {
-        qpLastList = qpCloudOn() ? (await qpCloudAll()).filter(m => String(m.id).indexOf("__taught__") !== 0) : await qpLocalAll();
+        qpLastList = qpCloudOn()
+            ? (await qpCloudAll())
+                .filter(m => m && m.subject && m.ready !== false && String(m.id).indexOf("__taught__") !== 0)
+                .map(m => Object.assign({}, m, { subject: mcPpCanonSubject(m.subject) }))
+            : await qpLocalAll();
+        mcPpCache.at = Date.now();
         return qpLastList;
     }
 
@@ -14544,6 +14573,148 @@ document.addEventListener("DOMContentLoaded", () => {
         return [m.type, m.subject, m.grade, m.year].filter(Boolean).map(escapeHtml).join(" \u00b7 ");
     }
 
+
+
+    /* ---------- TYPED PAPER REQUESTS ----------
+       "Economics P1 Nov 2025", "maths memo june 2024", "physical sciences papers"
+       The message is treated as a paper request ONLY when every word in it is a subject name or
+       paper vocabulary, so real questions always go to the AI as before. */
+
+    const mcPpCache = { at: 0 };
+    const MC_PP_CANON = { "computer application technology": "Computer Applications Technology" };
+    const mcPpCanonSubject = s => MC_PP_CANON[String(s || "").trim().toLowerCase()] || String(s || "").trim();
+
+    /* the order learners see subjects in: the ones most learners take first, technical and specialist ones last */
+    const MC_PP_ORDER = [
+        "Mathematics", "Mathematical Literacy", "English", "Physical Sciences", "Life Sciences",
+        "Accounting", "Business Studies", "Economics", "Geography", "History",
+        "Afrikaans", "IsiZulu", "IsiXhosa", "Sepedi", "Sesotho", "Setswana", "Siswati", "Tshivenda", "Xitsonga", "IsiNdebele",
+        "Tourism", "Consumer Studies", "Computer Applications Technology", "Information Technology", "Religion Studies",
+        "Agricultural Sciences", "Technical Mathematics", "Technical Sciences", "Hospitality Studies",
+        "Visual Arts", "Dramatic Arts", "Music", "Design", "Dance Studies",
+        "Agricultural Management Practices", "Agricultural Technology",
+        "Civil Technology", "Electrical Technology", "Mechanical Technology", "Engineering Graphics and Design", "Technology"
+    ];
+    const mcPpRank = s => { const i = MC_PP_ORDER.findIndex(x => x.toLowerCase() === String(s).toLowerCase()); return i < 0 ? 999 : i; };
+    const mcPpBySubject = (a, b) => mcPpRank(a) - mcPpRank(b) || String(a).localeCompare(String(b));
+
+    const MC_PP_SHORT = [
+        ["maths lit", "mathematical literacy"], ["math lit", "mathematical literacy"], ["maths literacy", "mathematical literacy"], ["math literacy", "mathematical literacy"],
+        ["tech maths", "technical mathematics"], ["technical maths", "technical mathematics"], ["tech sci", "technical sciences"], ["technical science", "technical sciences"],
+        ["maths", "mathematics"], ["math", "mathematics"], ["acc", "accounting"], ["econ", "economics"], ["eco", "economics"], ["bst", "business studies"], ["business", "business studies"],
+        ["life sci", "life sciences"], ["life science", "life sciences"], ["phys sci", "physical sciences"], ["physical science", "physical sciences"], ["physics", "physical sciences"],
+        ["geo", "geography"], ["hist", "history"], ["cat", "computer applications technology"], ["info tech", "information technology"],
+        ["egd", "engineering graphics and design"], ["agri sci", "agricultural sciences"], ["agricultural science", "agricultural sciences"], ["consumer", "consumer studies"],
+        ["hospitality", "hospitality studies"], ["religion", "religion studies"], ["dramatic art", "dramatic arts"], ["drama", "dramatic arts"], ["afr", "afrikaans"], ["eng", "english"]
+    ];
+    const MC_PP_WORDS = new Set(("please pls plz send get give show me my the a an for of in and i need want can you could have its it is to with also " +
+        "paper papers p memo memos memorandum memorandums marking guideline guidelines past old exam exams question previous matric grade gr final nsc dbe " +
+        "english afrikaans nov november oct october may june jun feb february march mar supplementary supp exemplar exemplars").split(" "));
+
+    /* cheap check so ordinary chat never waits on the papers list */
+    function mcPaperQuickHint(text) {
+        const low = String(text || "").toLowerCase();
+        return low.length <= 70 && /(papers?|memos?|memorand|marking|\bp\s?[1-3]\b|\b20[12]\d\b|\bnov|\boct|\bmay\b|\bjun|\bfeb|\bmarch\b)/.test(low);
+    }
+
+    const mcPpEscRe = x => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+    function mcPpFindSubject(s, subjects) {
+        const cands = [];
+        subjects.forEach(subj => {
+            const l = subj.toLowerCase();
+            cands.push({ phrase: l, subject: subj });
+            if (l.endsWith("s")) cands.push({ phrase: l.slice(0, -1), subject: subj });
+        });
+        MC_PP_SHORT.forEach(([short, full]) => {
+            const target = subjects.find(x => x.toLowerCase() === full || x.toLowerCase() === full.replace(/s$/, ""));
+            if (target) cands.push({ phrase: short, subject: target });
+        });
+        cands.sort((x, y) => y.phrase.length - x.phrase.length);
+        for (const c of cands) {
+            const re = new RegExp("(^|[^a-z0-9])" + mcPpEscRe(c.phrase) + "(?=[^a-z0-9]|$)");
+            if (re.test(s)) return { subject: c.subject, rest: s.replace(re, "$1 ") };
+        }
+        return null;
+    }
+
+    /* returns null unless EVERY word is a subject or paper word */
+    function mcPpParse(low, subjects) {
+        const norm = " " + low.replace(/([a-z])(\d)/g, "$1 $2").replace(/(\d)([a-z])/g, "$1 $2") + " ";
+        const found = mcPpFindSubject(norm, subjects);
+        if (!found) return null;
+        const s = found.rest;
+        const tokens = s.split(/[^a-z0-9]+/).filter(Boolean);
+        for (const t of tokens) if (!MC_PP_WORDS.has(t) && !/^(?:[1-3]|1[0-2]|20[1-3]\d)$/.test(t)) return null;
+        const has = re => tokens.some(t => re.test(t));
+        const session = has(/^(?:supplementary|supp)$/) ? "Supplementary" : has(/^(?:exemplar|exemplars)$/) ? "Exemplar"
+            : has(/^(?:nov|november|oct|october)$/) ? "November" : has(/^(?:may|june|jun)$/) ? "May/June"
+            : has(/^(?:feb|february|mar|march)$/) ? "Feb/March" : "";
+        return {
+            subject: found.subject,
+            paperNo: (s.match(/\b(?:paper|p|memo|memorandum)\s*([1-3])\b/) || ["", ""])[1],
+            session,
+            year: (s.match(/\b(20[1-3]\d)\b/) || ["", ""])[1],
+            grade: (s.match(/\b(?:grade|gr)\s*(1[0-2])\b/) || ["", ""])[1],
+            memo: has(/^(?:memo|memos|memorandum|memorandums|guideline|guidelines)$/),
+            afrikaans: has(/^afrikaans$/)
+        };
+    }
+
+    const mcPpIsMemo = p => /memo|memorand|marking/i.test(String(p.type || "") + " " + String(p.title || ""));
+    const mcPpIsExtra = p => /supplementary/i.test(String(p.type || "")) || /answer\s?book|addend|data\s?sheet|formula|annexure|insert/i.test(String(p.type || "") + " " + String(p.title || ""));
+    const mcPpIsAfrikaansOnly = p => /^afrikaans$/i.test(String(p.language || "").trim()) || /\(afrikaans\)/i.test(String(p.title || ""));
+    const MC_PP_SESSION_RE = { "November": /nov|oct/i, "May/June": /may|june/i, "Feb/March": /feb|march/i };
+
+    function mcPpMatch(all, q, wantMemo) {
+        let list = all.filter(p => p.subject === q.subject);
+        if (q.year) list = list.filter(p => String(p.year) === q.year || String(p.title || "").includes(q.year));
+        if (q.grade) list = list.filter(p => String(p.grade || "").replace(/\D/g, "") === q.grade);
+        if (q.session) list = list.filter(p => String(p.session || "") === q.session ||
+            (MC_PP_SESSION_RE[q.session] ? MC_PP_SESSION_RE[q.session].test(String(p.session || "") + " " + String(p.title || "")) : new RegExp(q.session, "i").test(String(p.title || ""))));
+        if (q.paperNo) { const re = new RegExp("(?:paper|memo|memorandum|\\bp)\\s*" + q.paperNo + "\\b", "i"); list = list.filter(p => String(p.paper_no || "") === q.paperNo || re.test(String(p.title || ""))); }
+        list = list.filter(p => wantMemo ? mcPpIsMemo(p) : !mcPpIsMemo(p) && !mcPpIsExtra(p));
+        if (q.afrikaans) { const a = list.filter(p => /afrikaans/i.test(String(p.language || "") + " " + String(p.title || ""))); if (a.length) list = a; }
+        else { const e = list.filter(p => !mcPpIsAfrikaansOnly(p)); if (e.length) list = e; }
+        return list.sort((a, b) => (parseInt(b.year, 10) || 0) - (parseInt(a.year, 10) || 0) || String(a.title).localeCompare(String(b.title)));
+    }
+
+    const mcPpButtons = list => list.slice(0, 10).map(m =>
+        `<button type="button" class="mc-st-btn" data-mcpp="view" data-id="${escapeHtml(m.id)}">${escapeHtml(m.title)}<br><small>${qpMetaLine(m)}</small></button>`).join("");
+
+    /* Resolves to { html, open } when the message was a paper request, otherwise null (the AI answers as normal). */
+    async function mcPaperRequest(text) {
+        const low = String(text || "").toLowerCase();
+        let papers = qpLastList;
+        if (!papers.length || Date.now() - mcPpCache.at > 5 * 60 * 1000) papers = await qpAll();
+        const q = mcPpParse(low, [...new Set(papers.map(p => p.subject))]);
+        if (!q) return null;
+        const label = [q.subject, q.paperNo ? "P" + q.paperNo : "", q.session, q.grade ? "Grade " + q.grade : "", q.year, q.memo ? "memo" : ""].filter(Boolean).join(" ");
+        const listBtn = `<button type="button" class="mc-st-btn" data-mcpp="list" data-subject="${escapeHtml(q.subject)}">See all ${escapeHtml(q.subject)} papers</button>`;
+
+        /* only the subject, for example "economics papers": show that subject's papers */
+        if (!q.paperNo && !q.session && !q.year && !q.grade && !q.memo) {
+            return { html: `<p>Here are the <strong>${escapeHtml(q.subject)}</strong> past papers and memos 📄</p>${listBtn}`, open: () => mcOpenPapers({ subject: q.subject }) };
+        }
+        const found = mcPpMatch(papers, q, q.memo);
+        if (!found.length) {
+            return { html: `<p>Sorry, I could not find <strong>${escapeHtml(label)}</strong> 😕 Here is what I have for ${escapeHtml(q.subject)}:</p>${listBtn}` };
+        }
+        let html = `<p>📄 <strong>${escapeHtml(label)}</strong></p>` + mcPpButtons(found);
+        if (found.length > 10) html += `<p>Showing 10 of ${found.length}. Add the paper number, exam or year to narrow it down, or:</p>${listBtn}`;
+        if (!q.memo) {
+            const memos = mcPpMatch(papers, q, true);
+            if (memos.length) html += `<p><strong>Memos</strong> for this paper:</p>` + mcPpButtons(memos);
+        }
+        return { html, open: found.length === 1 ? () => qpOpenViewer(found[0].id) : null };
+    }
+
+    chatArea.addEventListener("click", e => {
+        const b = e.target.closest("[data-mcpp]");
+        if (!b) return;
+        if (b.getAttribute("data-mcpp") === "view") qpOpenViewer(b.dataset.id);
+        else if (b.getAttribute("data-mcpp") === "list") mcOpenPapers({ subject: b.dataset.subject });
+    });
 
     /* ---------- ADMIN panel (opened only by the secret code) ---------- */
 
@@ -14684,10 +14855,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
     /* ---------- LEARNER list (Study tools > Question papers) ---------- */
 
-    function mcOpenPapers() {
+    function mcOpenPapers(preset) {
         const { card } = qpMakeOverlay("mcQpList", "Question papers", false);
+        const wanted = preset && preset.subject ? preset.subject : MC_STUDY.subject;
         const subjects = ["All"].concat(MC_QP.subjects);
-        const startSubject = subjects.includes(MC_STUDY.subject) ? MC_STUDY.subject : "All";
+        if (wanted && wanted !== "All" && !subjects.includes(wanted)) subjects.push(wanted);
+        const startSubject = subjects.includes(wanted) ? wanted : "All";
 
         card.innerHTML =
             `<div class="mc-st-head"><strong>Question papers</strong>` +
@@ -14707,13 +14880,25 @@ document.addEventListener("DOMContentLoaded", () => {
             const q = search.value.trim().toLowerCase();
             const rows = qpSort(all).filter(m =>
                 (s === "All" || m.subject === s) &&
-                (!q || [m.title, m.subject, m.grade, m.year, m.type].join(" ").toLowerCase().includes(q)));
+                (!q || [m.title, m.subject, m.grade, m.year, m.type, m.session].join(" ").toLowerCase().includes(q)));
             if (!all.length) { listBox.innerHTML = `<p class="mc-qp-empty">No question papers have been added yet. Please check again later.</p>`; return; }
             if (!rows.length) { listBox.innerHTML = `<p class="mc-qp-empty">No papers match that. Try another subject or search.</p>`; return; }
-            listBox.innerHTML = rows.map(m =>
+            const LIMIT = 150;   /* thousands of buttons would make phones slow */
+            listBox.innerHTML = rows.slice(0, LIMIT).map(m =>
                 `<button type="button" class="mc-st-tool" data-qp="view" data-id="${escapeHtml(m.id)}">` +
                 `<span class="mc-st-tool-name">${escapeHtml(m.title)}</span>` +
-                `<span class="mc-st-tool-hint">${qpMetaLine(m)}</span></button>`).join("");
+                `<span class="mc-st-tool-hint">${qpMetaLine(m)}</span></button>`).join("") +
+                (rows.length > LIMIT ? `<p class="mc-qp-empty">Showing the first ${LIMIT} of ${rows.length}. Choose a subject or type in the search box to narrow it down.</p>` : "");
+        }
+
+        function rebuildSubjects() {
+            const present = [...new Set(all.map(m => m.subject).filter(Boolean))].sort(mcPpBySubject);
+            const cur = subjectSel.value;
+            const opts = ["All"].concat(present);
+            if (cur !== "All" && !opts.includes(cur)) opts.push(cur);
+            subjectSel.innerHTML = opts.map(x =>
+                `<option value="${escapeHtml(x)}"${x === cur ? " selected" : ""}>${x === "All" ? "All subjects" : escapeHtml(x)}</option>`).join("");
+            subjectSel.value = opts.includes(cur) ? cur : "All";
         }
 
         card.addEventListener("click", e => {
@@ -14725,7 +14910,7 @@ document.addEventListener("DOMContentLoaded", () => {
         subjectSel.addEventListener("change", render);
         search.addEventListener("input", render);
 
-        qpAll().then(list => { all = list; render(); })
+        qpAll().then(list => { all = list; rebuildSubjects(); render(); })
             .catch(e => {
                 console.error("Question papers:", e);
                 listBox.innerHTML = `<p class="mc-qp-empty">Could not load the papers. ${escapeHtml(e && e.network ? e.message : "Please check your internet connection and try again.")}</p>`;
