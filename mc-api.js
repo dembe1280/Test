@@ -184,7 +184,7 @@
 
   // messages: [{ role: "user" | "assistant", content: "text" }, ...]  (last one must be "user")
   // attachments (optional): [{ mimeType: "image/png", data: "<base64>" }]
-  async function ask(messages, attachments, system) {
+  async function ask(messages, attachments, system, documents) {
     var token = await getToken();
     if (!token) {
       showLogin("Please log in to use the full AI tutor.");
@@ -193,7 +193,7 @@
     var res = await fetch(API_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-      body: JSON.stringify({ messages: messages, attachments: attachments || [], system: system || undefined }),
+      body: JSON.stringify({ messages: messages, attachments: attachments || [], documents: documents || undefined, system: system || undefined }),
     });
     var out = await res.json().catch(function () { return {}; });
     if (res.status === 401) { showLogin("Your session expired. Please log in again."); }
@@ -219,6 +219,7 @@
         body: JSON.stringify({
           messages: messages,
           attachments: attachments || [],
+          documents: opts.documents && opts.documents.length ? opts.documents : undefined,
           system: system || undefined,
           stream: true,
           effort: opts.effort === "medium" ? "medium" : "low",

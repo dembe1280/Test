@@ -4759,15 +4759,32 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     /* Streams the answer from the secure backend: words appear as they are written. */
-    async function mcAIAnswer(question, onChunk, effort) {
+    /* The AI has no clock. Tell it the date, time and time zone of the learner's device with every question. */
+    function mcNowLine() {
+        try {
+            const d = new Date();
+            const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+            const shown = new Intl.DateTimeFormat("en-ZA", {
+                timeZone: tz || undefined, weekday: "long", year: "numeric", month: "long", day: "numeric",
+                hour: "2-digit", minute: "2-digit", hour12: false
+            }).format(d);
+            return `\n\nCURRENT DATE AND TIME on the user's device: ${shown} (time zone ${tz || "unknown"}; UTC ${d.toISOString()}). ` +
+                `Use it when asked for the date, the day or the time, or for anything relative to today. ` +
+                `You cannot look up live weather yourself: if live weather was not supplied in this conversation, say so and ask for a city name. Never invent weather.`;
+        } catch (e) { return ""; }
+    }
+
+    async function mcAIAnswer(question, onChunk, effort, files) {
         if (!window.MC || (!window.MC.askStream && !window.MC.ask)) throw new Error("The chat service did not load. Please refresh the page.");
-        const system = mcSystemPrompt(mcAISettings.language || "Auto-detect", mcAISettings.mode || "Normal tutoring");
+        const system = mcSystemPrompt(mcAISettings.language || "Auto-detect", mcAISettings.mode || "Normal tutoring") + mcNowLine();
         const messages = mcHistoryForAI().concat([{ role: "user", content: question }]);
+        const attachments = (files && files.attachments) || [];
+        const documents = (files && files.documents) || [];
         let result;
         if (window.MC.askStream) {
-            result = await window.MC.askStream(messages, [], system, onChunk, { effort: effort || "low" });
+            result = await window.MC.askStream(messages, attachments, system, onChunk, { effort: effort || "low", documents: documents });
         } else {
-            const text = await window.MC.ask(messages, [], system);
+            const text = await window.MC.ask(messages, attachments, system, documents);
             onChunk(text);
             result = { text, truncated: false };
         }
@@ -5483,6 +5500,16 @@ document.addEventListener("DOMContentLoaded", () => {
         try {
             await mcNextPaint();
 
+            /* Time, date and weather are answered from the device clock and a live weather service.
+               The AI cannot know them, so these never go to the AI (and cost no credits). */
+            let live = null;
+            try { live = await mcLiveAnswer(question); } catch (e) { live = null; }
+            if (live) {
+                mcShowAnswer(row, live);
+                mcUsageLog(question, "live", started, true, "");
+                return;
+            }
+
             let isGuest = false;
             try {
                 isGuest = !!(window.MC && window.MC.guest && window.MC.isLoggedIn && !(await window.MC.isLoggedIn()));
@@ -5533,10 +5560,12 @@ document.addEventListener("DOMContentLoaded", () => {
                 /* repaint at most about 10 times a second: long tables stay smooth and the page stays responsive */
                 const schedule = () => { if (timer || finished) return; timer = setTimeout(() => requestAnimationFrame(paint), Math.max(0, 100 - (performance.now() - lastPaint))); };
                 /* sums and statements get more thinking time (more accurate); chat stays quick */
-                const effort = (MC_STATEMENT_ASK.test(question) || /\d/.test(question) || question.length > 400) ? "medium" : "low";
+                const fileContext = mcBuildFileContext(question);   /* uploaded PDFs / pictures that this question is about */
+                const effort = (fileContext || MC_STATEMENT_ASK.test(question) || /\d/.test(question) || question.length > 400) ? "medium" : "low";
                 let rawAnswer;
                 try {
-                    rawAnswer = await mcAIAnswer(aiQuestionFinal, partial => { latest = partial; schedule(); }, effort);
+                    rawAnswer = await mcAIAnswer(aiQuestionFinal, partial => { latest = partial; schedule(); }, effort, fileContext);
+                    mcFileContextDone(fileContext);
                 } catch (streamErr) {
                     finished = true;
                     if (timer) clearTimeout(timer);
@@ -7253,6 +7282,7 @@ document.addEventListener("DOMContentLoaded", () => {
         0: "Clear sky", 1: "Mainly clear", 2: "Partly cloudy", 3: "Overcast", 45: "Fog", 48: "Freezing fog",
         51: "Light drizzle", 53: "Drizzle", 55: "Heavy drizzle", 61: "Light rain", 63: "Rain", 65: "Heavy rain",
         71: "Light snow", 73: "Snow", 75: "Heavy snow", 80: "Rain showers", 81: "Rain showers", 82: "Violent rain showers",
+        56: "Freezing drizzle", 57: "Freezing drizzle", 66: "Freezing rain", 67: "Freezing rain", 77: "Snow grains", 85: "Snow showers", 86: "Heavy snow showers",
         95: "Thunderstorm", 96: "Thunderstorm with hail", 99: "Thunderstorm with heavy hail"
     };
 
@@ -7264,52 +7294,296 @@ document.addEventListener("DOMContentLoaded", () => {
         return data && data.results && data.results[0] ? data.results[0] : null;
     }
 
-    async function wikiTryWeather(question) {
-        const text = wikiSimplify(question);
-        if (!/\b(weather|temperature|forecast|raining)\b/.test(text)) return null;
+    /* ---------- Live time, date and weather ----------
+       These questions can never be answered by the AI (it has no clock and no location), so they are
+       answered here: time and date from the device clock / a place's time zone, weather from Open-Meteo.
+       A question with no place ("what is the weather?", "what time is it?") uses the learner's own
+       device: its time zone, or its location if the browser allows it. */
 
-        const m = text.match(/\b(?:in|at|for|of)\s+([a-z][a-z .'-]*?)(?:\s+(?:today|now|right now|tomorrow|currently))?$/);
-        if (!m) return null;
+    const MC_COUNTRY_TZ = {
+        "south africa": "Africa/Johannesburg", "zimbabwe": "Africa/Harare", "zambia": "Africa/Lusaka", "botswana": "Africa/Gaborone",
+        "namibia": "Africa/Windhoek", "mozambique": "Africa/Maputo", "lesotho": "Africa/Maseru", "eswatini": "Africa/Mbabane",
+        "swaziland": "Africa/Mbabane", "malawi": "Africa/Blantyre", "angola": "Africa/Luanda", "tanzania": "Africa/Dar_es_Salaam",
+        "kenya": "Africa/Nairobi", "uganda": "Africa/Kampala", "nigeria": "Africa/Lagos", "ghana": "Africa/Accra",
+        "egypt": "Africa/Cairo", "ethiopia": "Africa/Addis_Ababa", "morocco": "Africa/Casablanca",
+        "uk": "Europe/London", "united kingdom": "Europe/London", "england": "Europe/London", "ireland": "Europe/Dublin",
+        "france": "Europe/Paris", "germany": "Europe/Berlin", "spain": "Europe/Madrid", "italy": "Europe/Rome",
+        "portugal": "Europe/Lisbon", "netherlands": "Europe/Amsterdam", "turkey": "Europe/Istanbul",
+        "india": "Asia/Kolkata", "china": "Asia/Shanghai", "japan": "Asia/Tokyo", "singapore": "Asia/Singapore",
+        "pakistan": "Asia/Karachi", "bangladesh": "Asia/Dhaka", "saudi arabia": "Asia/Riyadh", "new zealand": "Pacific/Auckland",
+        "argentina": "America/Argentina/Buenos_Aires", "mexico": "America/Mexico_City",
+        "usa": "America/New_York", "us": "America/New_York", "united states": "America/New_York", "america": "America/New_York",
+        "canada": "America/Toronto", "australia": "Australia/Sydney", "brazil": "America/Sao_Paulo", "russia": "Europe/Moscow"
+    };
+    const MC_MULTI_TZ = new Set(["usa", "us", "united states", "america", "canada", "australia", "brazil", "russia"]);
 
-        const geo = await wikiGeocode(m[1]);
-        if (!geo) return null;
+    const MC_FILLER_ONLY = /^(?:today|now|tonight|tomorrow|currently|right now|like|outside|please|pls|this week|this weekend|this morning|this afternoon|this evening|at the moment|there|rn)$/;
+    const MC_HERE = /^(?:here|my (?:area|location|city|town|place|region)|me|us|home|this (?:area|place|city|town)|where i am|around here|near me|my current location)$/;
 
-        const data = await wikiFetchJson(
-            `https://api.open-meteo.com/v1/forecast?latitude=${geo.latitude}&longitude=${geo.longitude}` +
-            `&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code` +
-            `&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=2`);
-        const c = data && data.current;
-        if (!c) return null;
+    /* "durban tomorrow" -> "durban";  "here" / "today" -> "" (use the device);  not a place -> null */
+    function mcLiveClean(place) {
+        let p = String(place || "").toLowerCase().trim().replace(/[?!.]+$/g, "").trim();
+        const tail = /\s+(?:right now|at the moment|at present|currently|today|now|tonight|tomorrow|this (?:morning|afternoon|evening|week|weekend)|later|please|pls|like|outside|there|just now|rn|looking like|going to be|be)$/;
+        let prev;
+        do { prev = p; p = p.replace(tail, "").trim(); } while (p !== prev);
+        p = p.replace(/^(?:the\s+)/, "").replace(/^(?:city|town) of\s+/, "");
+        if (!p || MC_FILLER_ONLY.test(p) || MC_HERE.test(p)) return "";
+        if (p.length > 60 || p.split(/\s+/).length > 6 || /\d{2,}/.test(p)) return null;
+        return p;
+    }
 
-        const d = data.daily || {};
-        let html = `<h2>Weather in ${escapeHtml(geo.name)}${geo.country ? ", " + escapeHtml(geo.country) : ""}</h2>`;
-        html += `<p><strong>${wikiNumber(c.temperature_2m, 1)}°C</strong> - ${escapeHtml(wikiWeatherCodes[c.weather_code] || "Current conditions")}</p>`;
-        html += `<p>Feels like ${wikiNumber(c.apparent_temperature, 1)}°C | Humidity ${wikiNumber(c.relative_humidity_2m)}% | Wind ${wikiNumber(c.wind_speed_10m, 1)} km/h</p>`;
-        if (d.temperature_2m_max && d.temperature_2m_min) {
-            html += `<p>Today: ${wikiNumber(d.temperature_2m_min[0], 0)}°C to ${wikiNumber(d.temperature_2m_max[0], 0)}°C`;
-            if (d.precipitation_probability_max) html += `, rain chance ${wikiNumber(d.precipitation_probability_max[0])}%`;
-            html += `</p>`;
-            if (d.temperature_2m_max.length > 1) {
-                html += `<p>Tomorrow: ${wikiNumber(d.temperature_2m_min[1], 0)}°C to ${wikiNumber(d.temperature_2m_max[1], 0)}°C</p>`;
+    function mcDeviceZone() {
+        try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) { return ""; }
+    }
+
+    /* ---------- time and date ---------- */
+
+    const MC_DATE_RX = /^(?:(?:please|pls|hey|hi|can you|could you|tell me|do you know) )*(?:what(?:s| is)?(?: the)? (?:date|day)(?: is it| today| is today)?(?: today)?|what(?:s| is)? todays? date|todays? date(?: and time)?|(?:the )?date today|what day is (?:it|today)(?: today)?|what is today|whats today|current date|date and time|the date)$/;
+    const MC_TIME_NO_PLACE = /^(?:(?:please|pls|hey|hi|can you|could you|tell me|do you know|got) )*(?:what(?:s| is)?(?: the)? (?:current |local )?time(?: is it)?|what time is it|the (?:current |local )?time|current time|local time|time now|time please|time right now)(?: now| right now| currently| please| pls| at the moment| here| there)*$/;
+    const MC_TIME_PLACE = /^(?:(?:please|pls|hey|hi|can you|could you|tell me|do you know) )*(?:what(?:s| is)?(?: the)? (?:current |local )?time(?: is it)?|what time is it|the (?:current |local )?time|current time|local time)(?: now| right now| currently)?\s+(?:in|at|for)\s+(.+)$/;
+    const MC_TIME_BARE = /^(?:(?:please|pls|hey|hi) )*time(?: now| right now)?\s+(?:in|at|for)\s+(.+)$/;
+
+    function mcTimeQuery(t) {
+        if (t.length > 120) return null;
+        let m = t.match(MC_TIME_PLACE);
+        if (m) {
+            const place = mcLiveClean(m[1]);
+            if (place === null) return null;
+            return { place };
+        }
+        m = t.match(MC_TIME_BARE);
+        if (m) {
+            const place = mcLiveClean(m[1]);
+            if (!place) return null;
+            return { place, soft: true };     /* "time in business" is not a place question: stay quiet if it is not a place */
+        }
+        if (MC_TIME_NO_PLACE.test(t)) return { place: "" };
+        return null;
+    }
+
+    function mcClockParts(tz) {
+        const now = new Date();
+        const opt = o => new Intl.DateTimeFormat("en-ZA", Object.assign(tz ? { timeZone: tz } : {}, o)).format(now);
+        return {
+            t24: opt({ hour: "2-digit", minute: "2-digit", hour12: false }),
+            t12: new Intl.DateTimeFormat("en-US", Object.assign(tz ? { timeZone: tz } : {}, { hour: "numeric", minute: "2-digit", hour12: true })).format(now),
+            date: opt({ weekday: "long", day: "numeric", month: "long", year: "numeric" })
+        };
+    }
+
+    function mcDateHtml() {
+        const tz = mcDeviceZone();
+        const c = mcClockParts(tz);
+        return `<h2>Today</h2><p><strong>${escapeHtml(c.date)}</strong></p><p>Time now: ${escapeHtml(c.t24)} (${escapeHtml(c.t12)})</p>` +
+            (tz ? `<p><em>From your device clock (${escapeHtml(tz)}).</em></p>` : `<p><em>From your device clock.</em></p>`);
+    }
+
+    async function mcGeocode(place) {
+        const words = String(place || "").toLowerCase().split(",")[0].trim().split(/\s+/).filter(Boolean);
+        const hintAll = String(place || "").toLowerCase().split(",").slice(1).join(" ").trim();
+        if (!words.length || words.join(" ").length < 2) return null;
+        /* "cape town south africa" -> try the whole phrase, then shorter starts with the rest as a country hint */
+        for (let k = words.length; k >= 1 && k >= words.length - 3; k--) {
+            const name = words.slice(0, k).join(" ");
+            const hint = (words.slice(k).join(" ") + " " + hintAll).trim();
+            if (name.length < 2) break;
+            const data = await wikiFetchJson(
+                `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=10&language=en&format=json`);
+            const list = (data && data.results) || [];
+            if (!list.length) continue;
+            if (hint) {
+                const hit = list.find(r => [r.country, r.admin1, r.country_code].filter(Boolean).join(" ").toLowerCase().includes(hint));
+                if (hit) return hit;
+                if (k > 1) continue;     /* the "hint" was probably part of the name: try a shorter start */
+            }
+            return list[0];
+        }
+        return null;
+    }
+
+    async function mcTimeAnswer(place, soft) {
+        let tz = "", label = "";
+        if (!place) {
+            tz = mcDeviceZone();
+            label = "your device";
+        } else {
+            const key = place.split(",")[0].trim();
+            if (MC_COUNTRY_TZ[key]) {
+                tz = MC_COUNTRY_TZ[key];
+                label = key.replace(/\b\w/g, c => c.toUpperCase());
+            } else {
+                let geo = null;
+                try { geo = await mcGeocode(place); } catch (e) { geo = null; }
+                if (!geo || !geo.timezone) {
+                    if (soft) return null;
+                    return `<p>I could not find a place called <strong>${escapeHtml(place)}</strong>, so I cannot tell you its time. Try the city name, for example "What time is it in London?".</p>`;
+                }
+                tz = geo.timezone;
+                label = geo.name + (geo.country ? ", " + geo.country : "");
             }
         }
-        return html + `<p><em>Live data from Open-Meteo.</em></p>`;
+        const c = mcClockParts(tz);
+        const title = place ? `Time in ${escapeHtml(label)}` : "The time now";
+        return `<h2>${title}</h2><p><strong>${escapeHtml(c.t24)}</strong> (${escapeHtml(c.t12)})</p><p>${escapeHtml(c.date)}</p>` +
+            `<p><em>${tz ? "Time zone: " + escapeHtml(tz) + ". " : ""}${place ? "" : "From your device clock. "}${MC_MULTI_TZ.has(place.split(",")[0].trim()) ? "This country has several time zones, so this is its main one (give a city for an exact time)." : ""}</em></p>`;
+    }
+
+    /* ---------- weather ---------- */
+
+    function mcWeatherQuery(t) {
+        if (t.length > 160) return null;
+        const hasWord = /\b(weather|forecast|temperature|will it rain|going to rain|gonna rain|raining|is it (?:going to )?(?:rain|snow|snowing|hot|cold|warm|sunny|windy|cloudy)|how (?:hot|cold|warm) is it|do i need an umbrella|need an umbrella)\b/.test(t);
+        if (!hasWord) return null;
+
+        const GENERAL = /\b(define|definition|meaning of|difference between|explain|why|how does|how do|causes? of|effects? of|impact|affects?|formula|convert|celsius to|fahrenheit|kelvin|economic|economics|inflation|climate|derivatives?|insurance|accounting|importance|important)\b/;
+        const PLACE_STOP = /\b(and|or|the|is|are|of|a|an|to|that|this|what|why|how|important|difference|between|climate|affects?|patterns?|change)\b/;
+        let place;
+        let explicitPlace = false;
+        let m = t.match(/\b(?:in|at|for|of|near|around)\s+([a-z][a-z .,'-]*)$/);
+        if (m) { place = mcLiveClean(m[1]); explicitPlace = !!place && !GENERAL.test(t); }
+        if (place === undefined) {
+            m = t.match(/^([a-z][a-z .,'-]*?)\s+(?:weather|forecast)(?:\s+(?:today|now|tomorrow|tonight|this week|this weekend))?$/);
+            if (m && !/^(?:what(?:s| is)?|how(?:s| is)?|the|todays?|current|live|local|whats|show|tell me|check|get|give me|please)$/.test(m[1].replace(/^(?:what(?:s| is)? )?(?:the )?/, "").trim() || "the")) {
+                place = mcLiveClean(m[1].replace(/^(?:what(?:s| is)? )?(?:the )?(?:current |todays? |live |local )?/, ""));
+                if (place && (PLACE_STOP.test(place) || place.split(/\s+/).length > 4)) place = null;
+            }
+        }
+        if (place === undefined) {
+            m = t.match(/\b(?:weather|forecast|temperature)\s+(?:for\s+|in\s+|at\s+)?([a-z][a-z .,'-]*)$/);
+            place = m ? mcLiveClean(m[1]) : "";
+            if (place && (PLACE_STOP.test(place) || place.split(/\s+/).length > 4)) place = null;
+        }
+        if (place === null || place === undefined) return null;
+
+        /* general questions ("why is the weather important", "define weather") are for the AI */
+        if (!explicitPlace && GENERAL.test(t)) return null;
+
+        return {
+            place,
+            tomorrow: /\btomorrow\b/.test(t),
+            rain: /\b(rain|raining|umbrella|snow)\b/.test(t),
+            strong: /\b(weather|forecast)\b/.test(t) && t.split(/\s+/).length <= 8 && !GENERAL.test(t)
+        };
+    }
+
+    /* the learner's own position: remembered for a while, then browser location, then time zone city */
+    function mcDevicePlace() {
+        try {
+            const c = JSON.parse(sessionStorage.getItem("mc_loc") || "null");
+            if (c && Date.now() - c.t < 30 * 60 * 1000) return Promise.resolve(c);
+        } catch (e) { /* storage blocked */ }
+        return new Promise(resolve => {
+            if (!navigator.geolocation) { resolve(null); return; }
+            let done = false;
+            const finish = v => { if (done) return; done = true; clearTimeout(timer); resolve(v); };
+            const timer = setTimeout(() => finish(null), 8000);
+            try {
+                navigator.geolocation.getCurrentPosition(async pos => {
+                    const lat = pos.coords.latitude, lon = pos.coords.longitude;
+                    let name = "";
+                    try {
+                        const g = await wikiFetchJson(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`);
+                        name = [g.city || g.locality, g.countryName].filter(Boolean).join(", ");
+                    } catch (e) { /* the name is optional */ }
+                    const val = { lat, lon, name: name || "your location", t: Date.now() };
+                    try { sessionStorage.setItem("mc_loc", JSON.stringify(val)); } catch (e) { /* ignore */ }
+                    finish(val);
+                }, () => finish(null), { timeout: 7000, maximumAge: 600000 });
+            } catch (e) { finish(null); }
+        });
+    }
+
+    async function mcWeatherAnswer(q) {
+        let lat, lon, name;
+        if (q.place) {
+            let geo = null;
+            try { geo = await mcGeocode(q.place); } catch (e) { return `<p>I could not reach the weather service just now. Check your internet connection and try again.</p>`; }
+            if (!geo) {
+                return q.strong
+                    ? `<p>I could not find a place called <strong>${escapeHtml(q.place)}</strong>. Try the city name, for example "What is the weather in Durban?".</p>`
+                    : null;
+            }
+            lat = geo.latitude; lon = geo.longitude;
+            name = geo.name + (geo.country ? ", " + geo.country : "");
+        } else {
+            const here = await mcDevicePlace();
+            if (here) { lat = here.lat; lon = here.lon; name = here.name; }
+            else {
+                const tz = mcDeviceZone();
+                const city = /^[A-Za-z_]+\/[A-Za-z_]+/.test(tz) && !/^Etc\//.test(tz) ? tz.split("/").pop().replace(/_/g, " ") : "";
+                let geo = null;
+                if (city) { try { geo = await mcGeocode(city); } catch (e) { geo = null; } }
+                if (!geo) return `<p>Tell me the city, for example "What is the weather in Johannesburg?". I could not work out where you are (location access is off).</p>`;
+                lat = geo.latitude; lon = geo.longitude;
+                name = geo.name + (geo.country ? ", " + geo.country : "");
+            }
+        }
+
+        let data;
+        try {
+            data = await wikiFetchJson(
+                `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
+                `&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code,precipitation` +
+                `&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&timezone=auto&forecast_days=3`);
+        } catch (e) {
+            return `<p>I could not reach the weather service just now. Check your internet connection and try again.</p>`;
+        }
+        const c = data && data.current;
+        if (!c) return `<p>The weather service did not return data for <strong>${escapeHtml(name)}</strong>. Please try again in a moment.</p>`;
+
+        const d = data.daily || {};
+        const dayName = i => {
+            if (i === 0) return "Today";
+            if (i === 1) return "Tomorrow";
+            try { return new Intl.DateTimeFormat("en-ZA", { weekday: "long", timeZone: data.timezone }).format(new Date(d.time[i] + "T12:00:00")); } catch (e) { return "Day " + (i + 1); }
+        };
+        const desc = code => wikiWeatherCodes[code] || "Mixed conditions";
+        const n = (v, dec) => (v === null || v === undefined || isNaN(v)) ? "-" : wikiNumber(v, dec);
+
+        let html = `<h2>Weather in ${escapeHtml(name)}</h2>`;
+        if (q.rain && d.precipitation_probability_max) {
+            const i = q.tomorrow && d.precipitation_probability_max.length > 1 ? 1 : 0;
+            const p = d.precipitation_probability_max[i];
+            html += `<p><strong>${p >= 60 ? "Yes, rain is likely" : p >= 30 ? "Rain is possible" : "Rain is unlikely"} ${i ? "tomorrow" : "today"}</strong> (${n(p)}% chance).</p>`;
+        }
+        html += `<p><strong>${n(c.temperature_2m, 1)}°C now</strong> - ${escapeHtml(desc(c.weather_code))}</p>`;
+        html += `<p>Feels like ${n(c.apparent_temperature, 1)}°C | Humidity ${n(c.relative_humidity_2m)}% | Wind ${n(c.wind_speed_10m, 1)} km/h</p>`;
+        if (d.temperature_2m_max && d.temperature_2m_min) {
+            html += "<ul>";
+            for (let i = 0; i < d.temperature_2m_max.length; i++) {
+                html += `<li><strong>${escapeHtml(dayName(i))}:</strong> ${n(d.temperature_2m_min[i], 0)}°C to ${n(d.temperature_2m_max[i], 0)}°C, ${escapeHtml(desc(d.weather_code && d.weather_code[i]))}` +
+                    (d.precipitation_probability_max ? `, rain chance ${n(d.precipitation_probability_max[i])}%` : "") + `</li>`;
+            }
+            html += "</ul>";
+        }
+        let local = "";
+        try { local = new Intl.DateTimeFormat("en-ZA", { timeZone: data.timezone, weekday: "long", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date()); } catch (e) { local = ""; }
+        return html + `<p><em>Live data from Open-Meteo${local ? ". Local time there: " + escapeHtml(local) : ""}.</em></p>`;
+    }
+
+    /* the one entry point used by the chat (and by the offline lookup below) */
+    async function mcLiveAnswer(question) {
+        const q = String(question || "");
+        if (!q || q.length > 160) return null;
+        const t = wikiSimplify(q);
+        if (MC_DATE_RX.test(t)) return mcDateHtml();
+        const tq = mcTimeQuery(t);
+        if (tq) return await mcTimeAnswer(tq.place, tq.soft);
+        const wq = mcWeatherQuery(t);
+        if (wq) return await mcWeatherAnswer(wq);
+        return null;
+    }
+
+    async function wikiTryWeather(question) {
+        const wq = mcWeatherQuery(wikiSimplify(question));
+        return wq ? await mcWeatherAnswer(wq) : null;
     }
 
     async function wikiTryTime(question) {
-        const text = wikiSimplify(question);
-        const m = text.match(/\btime\b.*?\b(?:in|at)\s+([a-z][a-z .'-]*)$/);
-        if (!m) return null;
-
-        const geo = await wikiGeocode(m[1]);
-        if (!geo || !geo.timezone) return null;
-
-        const shown = new Intl.DateTimeFormat("en-ZA", {
-            timeZone: geo.timezone, weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hour12: false
-        }).format(new Date());
-
-        return `<h2>Time in ${escapeHtml(geo.name)}${geo.country ? ", " + escapeHtml(geo.country) : ""}</h2>` +
-               `<p><strong>${escapeHtml(shown)}</strong></p><p><em>Time zone: ${escapeHtml(geo.timezone)}</em></p>`;
+        const t = wikiSimplify(question);
+        if (MC_DATE_RX.test(t)) return mcDateHtml();
+        const tq = mcTimeQuery(t);
+        return tq ? await mcTimeAnswer(tq.place, tq.soft) : null;
     }
 
     /* ---------- 9) Web search (Google Programmable Search) and live news (GDELT) ----------
@@ -12149,20 +12423,20 @@ document.addEventListener("DOMContentLoaded", () => {
             pdf: {
                 global: "pdfjsLib",
                 label: "PDF reader (PDF.js)",
-                urls: ["libs/pdf.min.js", "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"],
-                workers: ["libs/pdf.worker.min.js", "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"],
+                urls: ["libs/pdf.min.js", "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js", "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"],
+                workers: ["libs/pdf.worker.min.js", "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js", "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js"],
                 help: "Check your internet connection, or add libs/pdf.min.js and libs/pdf.worker.min.js to your project."
             },
             mammoth: {
                 global: "mammoth",
                 label: "Word reader (Mammoth.js)",
-                urls: ["libs/mammoth.browser.min.js", "https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"],
+                urls: ["libs/mammoth.browser.min.js", "https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js", "https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js"],
                 help: "Check your internet connection, or add libs/mammoth.browser.min.js to your project."
             },
             tesseract: {
                 global: "Tesseract",
                 label: "OCR engine (Tesseract.js)",
-                urls: ["libs/tesseract.min.js", "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"],
+                urls: ["libs/tesseract.min.js", "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js", "https://unpkg.com/tesseract.js@5.1.1/dist/tesseract.min.js"],
                 help: "Check your internet connection, or host Tesseract.js yourself (see MC_DOC.ocr)."
             }
         }
@@ -12223,6 +12497,22 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
+    /* Browsers refuse to start a Web Worker from another website's address, and PDF.js then falls back to a
+       slow "fake worker" that often fails (this is one reason PDFs would not open). Fetching the worker file
+       and starting it from a blob: address avoids that. If anything goes wrong we use the plain address. */
+    async function docWorkerSource(url) {
+        try {
+            const abs = new URL(url, location.href);
+            if (abs.origin === location.origin) return abs.href;
+            const r = await fetch(abs.href);
+            if (!r.ok) throw new Error("HTTP " + r.status);
+            const code = await r.text();
+            return URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
+        } catch (e) {
+            return url;
+        }
+    }
+
     function docEnsureLib(key) {
         const cfg = MC_DOC.libs[key];
         if (docLibCache[key]) return docLibCache[key];
@@ -12233,7 +12523,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 try {
                     await docLoadScript(cfg.urls[i]);
                     if (window[cfg.global]) {
-                        if (key === "pdf") window.pdfjsLib.GlobalWorkerOptions.workerSrc = cfg.workers[i];
+                        if (key === "pdf") window.pdfjsLib.GlobalWorkerOptions.workerSrc = await docWorkerSource(cfg.workers[i]);
                         return i;
                     }
                 } catch (e) { /* try the next source */ }
@@ -13059,6 +13349,7 @@ document.addEventListener("DOMContentLoaded", () => {
     /* ---------- processing an uploaded file ---------- */
 
     async function docProcess(doc, file) {
+        let aiKind = "";
         try {
             doc.status = "reading";
             doc.detail = "Reading file";
@@ -13081,21 +13372,32 @@ document.addEventListener("DOMContentLoaded", () => {
             const isWebp = head[0] === 0x52 && head[1] === 0x49 && head[2] === 0x46 && head[3] === 0x46;
             const isBmp = head[0] === 0x42 && head[1] === 0x4d;
 
+            /* Phone photos and downloads often have no extension, or the wrong one: go by what the file really is */
+            aiKind = kind;
+            if (!knownExt.includes(kind) || (isPdf && kind !== "pdf") || ((isJpg || isPng || isWebp || isBmp) && !["jpg", "jpeg", "png", "webp", "bmp"].includes(kind))) {
+                if (isPdf || file.type === "application/pdf") kind = "pdf";
+                else if (isJpg) kind = "jpg";
+                else if (isPng) kind = "png";
+                else if (isWebp && file.type === "image/webp") kind = "webp";
+                else if (isBmp) kind = "bmp";
+            }
+            aiKind = kind;
+
             let result;
             if (kind === "heic" || kind === "heif") {
                 throw docFail("HEIC/HEIF photos are not supported in the browser. Save or share the photo as JPG or PNG, then upload it again.");
             } else if (["jpg", "jpeg", "png", "webp", "bmp"].includes(kind)) {
                 if (!(isJpg || isPng || isWebp || isBmp)) throw docFail("This file is named like an image but is not a valid image. It may be corrupted or the wrong file type.");
                 result = await docReadImage(doc, file);
-            } else if (ext === "pdf") {
+            } else if (kind === "pdf") {
                 if (!isPdf) throw docFail("This file is named .pdf but is not a valid PDF. It may be corrupted or the wrong file type.");
                 result = await docReadPdf(doc, file);
-            } else if (ext === "docx") {
+            } else if (kind === "docx") {
                 if (!isZip) throw docFail("This file is named .docx but is not a valid Word document. It may be corrupted or an old .doc file.");
                 result = await docReadDocx(doc, file);
-            } else if (ext === "txt") {
+            } else if (kind === "txt") {
                 result = await docReadTxt(file);
-            } else if (ext === "doc") {
+            } else if (kind === "doc") {
                 throw docFail("Old .doc files are not supported. Open it in Word and save it as .docx (or PDF), then upload it again.");
             } else {
                 throw docFail("Unsupported file type. Please upload a PDF, Word (.docx), text (.txt) file or an image (JPG or PNG).");
@@ -13107,7 +13409,7 @@ document.addEventListener("DOMContentLoaded", () => {
             if (!text) {
                 throw docFail(doc.isImage
                     ? "No readable text was found in this image. Try a clearer, straighter, well-lit photo of the page."
-                    : ext === "pdf"
+                    : kind === "pdf"
                         ? "No readable text was found in this PDF."
                         : "This document is empty or contains no readable text (it may contain only pictures).");
             }
@@ -13118,6 +13420,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
             doc.text = text;
             doc.pages = result.pages;
+            /* a copy the AI can look at (pictures, scans, tables) - never blocks or breaks the upload */
+            await mcPrepareAttachment(doc, file, kind).catch(() => {});
             doc.pageTexts = result.pageTexts
                 ? result.pageTexts.map(p => docClean(p))
                 : null;
@@ -13141,6 +13445,26 @@ document.addEventListener("DOMContentLoaded", () => {
         } catch (e) {
             if (e && e.cancelled) return;
             console.error("Document upload:", e);
+
+            /* Could not read it on this device (no internet for the OCR/PDF libraries, a photo with no text,
+               a scan...). A picture or PDF can still be shown to the AI directly, so do not give up. */
+            const canShow = ["pdf", "jpg", "jpeg", "png", "webp", "bmp"].includes(aiKind);
+            if (canShow && !doc.cancelled && !/password|not a valid/i.test(String(e && e.message))) {
+                await mcPrepareAttachment(doc, file, aiKind).catch(() => {});
+                if (doc.aiAttachment) {
+                    doc.status = "ready";
+                    doc.visionOnly = true;
+                    doc.isImage = aiKind !== "pdf";
+                    doc.text = "";
+                    doc.notes = [];
+                    doc.detail = "";
+                    doc.progress = 1;
+                    docRenderTray();
+                    addMessage(`<h2>${doc.isImage ? "Picture" : "Document"} ready</h2><p><strong>${escapeHtml(doc.name)}</strong> (${docFmtSize(doc.size)})</p>` +
+                        `<p>I could not pull the text out of it on this device, so I will show it to the AI directly. Ask me about it, for example "What does this say?", "Summarise it" or "Answer question 1".</p>`, "assistant");
+                    return;
+                }
+            }
             doc.status = "error";
             doc.progress = 0;
             doc.detail = e && e.user ? e.message : "This file could not be read.";
@@ -13216,11 +13540,151 @@ document.addEventListener("DOMContentLoaded", () => {
         docState.docs = docState.docs.filter(d => d.id !== id);
         if (doc.mcObj && mcDoc === doc.mcObj) mcDoc = { items: [], next: 0, raw: "" };
         const name = doc.name;
-        doc.text = ""; doc.pageTexts = null; doc.chunks = []; doc.parsed = null; doc.mcObj = null;
+        doc.text = ""; doc.pageTexts = null; doc.chunks = []; doc.parsed = null; doc.mcObj = null; doc.aiAttachment = null;
         docRenderTray();
         if (doc.status === "ready") addMessage(`<p>Removed <strong>${escapeHtml(name)}</strong>. Its text has been cleared from this session.</p>`, "assistant");
     }
 
+
+
+    /* =========================================================
+       SEND UPLOADED DOCUMENTS AND PICTURES TO THE AI
+
+       Why this exists: when a learner is logged in, every question goes to the AI backend. Until now
+       the backend only ever received the typed question, so the AI never saw the uploaded PDF or picture.
+       Now each question that is about an uploaded file carries (a) the text read from the file and
+       (b) a small copy of pictures / scanned PDFs, which the AI can look at directly (Gemini vision).
+    ========================================================= */
+
+    const MC_AI_FILES = {
+        maxAttachments: 3,
+        maxBase64Total: 3000000,       /* must stay under MAX_BASE64_TOTAL in api/chat.js */
+        maxPdfBase64: 2000000,         /* a PDF bigger than this is sent as text only */
+        imageTargetBase64: 900000,
+        textBudget: 100000,            /* characters of document text per question */
+        followUpMs: 10 * 60 * 1000
+    };
+    const mcFileTurn = { lastUsed: 0 };
+
+    function mcBlobToBase64(blob) {
+        return new Promise((resolve, reject) => {
+            const r = new FileReader();
+            r.onload = () => { const v = String(r.result); resolve(v.slice(v.indexOf(",") + 1)); };
+            r.onerror = () => reject(r.error || new Error("Could not read the file"));
+            r.readAsDataURL(blob);
+        });
+    }
+
+    /* Shrinks a photo so it fits in one request (phone photos are often 5-10 MB). */
+    async function mcImageToJpeg(file) {
+        const url = URL.createObjectURL(file);
+        let img;
+        try {
+            img = await new Promise((resolve, reject) => {
+                const i = new Image();
+                i.onload = () => resolve(i);
+                i.onerror = () => reject(new Error("image"));
+                i.src = url;
+            });
+        } finally { URL.revokeObjectURL(url); }
+
+        let edge = 1800, best = null;
+        for (let round = 0; round < 4; round++) {
+            const longest = Math.max(img.naturalWidth, img.naturalHeight) || 1;
+            const scale = Math.min(1, edge / longest);
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+            canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+            const ctx = canvas.getContext("2d");
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            const blob = await new Promise(res => canvas.toBlob(res, "image/jpeg", [0.85, 0.75, 0.65, 0.55][round]));
+            canvas.width = 0; canvas.height = 0;
+            if (!blob) break;
+            best = await mcBlobToBase64(blob);
+            if (best.length <= MC_AI_FILES.imageTargetBase64) break;
+            edge = Math.round(edge * 0.75);
+        }
+        if (!best || best.length > MC_AI_FILES.maxBase64Total / 2) throw new Error("image too large");
+        return { mimeType: "image/jpeg", data: best };
+    }
+
+    /* Keeps a copy the AI can look at. Never throws into the upload flow. */
+    async function mcPrepareAttachment(doc, file, kind) {
+        doc.aiAttachment = null;
+        try {
+            if (["jpg", "jpeg", "png", "webp", "bmp"].includes(kind)) {
+                doc.aiAttachment = await mcImageToJpeg(file);
+            } else if (kind === "pdf") {
+                if (Math.ceil(file.size * 4 / 3) <= MC_AI_FILES.maxPdfBase64) {
+                    doc.aiAttachment = { mimeType: "application/pdf", data: await mcBlobToBase64(file) };
+                }
+            }
+        } catch (e) {
+            console.warn("Could not prepare a copy for the AI:", e);
+        }
+        return doc.aiAttachment;
+    }
+
+    function mcDocExcerpt(doc, question, limit) {
+        const text = doc.text || "";
+        if (text.length <= limit) return text;
+        let out = text.slice(0, Math.floor(limit * 0.3));
+        try {
+            docSearch(doc, question, 8).forEach(h => {
+                const t = h.chunk.text;
+                if (out.length + t.length + 20 > limit || out.includes(t.slice(0, 60))) return;
+                out += "\n\n[...]\n\n" + t;
+            });
+        } catch (e) { /* keep what we have */ }
+        return out.slice(0, limit) + "\n\n[The document is longer than this. Only its start and the parts closest to the question are shown.]";
+    }
+
+    /* Should this question carry the uploaded files? Not every message: attachments cost the learner
+       more credits, so unrelated chat ("what is 2+2") is left alone. */
+    function mcDocsForQuestion(question) {
+        const docs = docState.docs.filter(d => d.status === "ready");
+        if (!docs.length) return [];
+        const t = String(question || "").toLowerCase();
+        const mentions = /\b(document|doc|file|pdf|paper|memo|image|picture|photo|screenshot|scan|scanned|attached|attachment|uploaded|upload|worksheet|assignment|passage|handout|notes i sent|page \d+)\b|\bquestions?\s*\d|\b(above|this one|these|the following)\b|\b(summari[sz]e|transcribe|extract|what does (it|this) say|what is (in|on) (it|this))\b/.test(t);
+        const fresh = docs.some(d => !d.aiSeen);
+        /* a short follow-up right after a file question ("and question 3?", "explain that") still means the file,
+           but plain arithmetic or a long, self-contained question does not */
+        const selfContained = /^(?:what is |whats |calculate |solve |work out )?[\d\s+\-*/().^%×÷x=]+\??$/.test(t.trim()) || t.split(/\s+/).length > 14;
+        const followUp = mcFileTurn.lastUsed && Date.now() - mcFileTurn.lastUsed < MC_AI_FILES.followUpMs && !selfContained;
+        return (mentions || fresh || followUp) ? docs : [];
+    }
+
+    function mcBuildFileContext(question) {
+        const docs = mcDocsForQuestion(question);
+        if (!docs.length) return null;
+        const documents = [], attachments = [];
+        let b64Left = MC_AI_FILES.maxBase64Total;
+        const perDoc = Math.max(8000, Math.floor(MC_AI_FILES.textBudget / docs.length));
+
+        docs.forEach(d => {
+            const entry = { name: d.name, text: mcDocExcerpt(d, question, perDoc) };
+            const a = d.aiAttachment;
+            if (a && attachments.length < MC_AI_FILES.maxAttachments && a.data.length <= b64Left) {
+                attachments.push(a);
+                b64Left -= a.data.length;
+                entry.attached = true;
+                if (!entry.text.trim()) { entry.text = "(No text could be read from this file on the device. It is attached to this message as " + (a.mimeType === "application/pdf" ? "a PDF" : "a picture") + " - look at it directly.)"; entry.viewOnly = true; }
+            } else if (!entry.text.trim()) {
+                entry.text = "(This file could not be read and could not be attached. Tell the user you cannot see it and ask them to upload a smaller or clearer copy.)";
+                entry.viewOnly = true;
+            }
+            documents.push(entry);
+        });
+        return { documents, attachments, docs };
+    }
+
+    function mcFileContextDone(ctx) {
+        if (!ctx) return;
+        ctx.docs.forEach(d => { d.aiSeen = true; });
+        mcFileTurn.lastUsed = Date.now();
+    }
 
     /* ---------- interface (built with JavaScript, no HTML changes) ---------- */
 
@@ -13300,7 +13764,7 @@ document.addEventListener("DOMContentLoaded", () => {
         input.type = "file";
         input.id = "mcDocInput";
         input.multiple = true;
-        input.accept = ".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain";
+        input.accept = ".pdf,.docx,.txt,.jpg,.jpeg,.png,.webp,.bmp,image/*,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain";
         input.style.display = "none";
         document.body.appendChild(input);
         input.addEventListener("change", () => {
