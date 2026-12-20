@@ -230,7 +230,11 @@
     var intro = el("div");
     intro.append(el("h2", "", c[1]), el("p", "", c[2]));
     hero.append(intro);
-    if (!me.is_blocked) hero.append(button("Ask a question", "cm-main", compose));
+    var acts = el("div");
+    acts.style.cssText = "display:flex;flex-wrap:wrap;gap:8px";
+    if (!me.is_blocked) acts.append(button("Ask a question", "cm-main", compose));
+    acts.append(button("Study Hub", "cm-soft", function () { if (window.MCHub) window.MCHub.open("home"); }));
+    hero.append(acts);
     var bar = el("div", "cm-bar");
     bar.append(el("h3", "", "Latest discussions"), button("Refresh", "cm-link", list));
     if (me.is_admin) bar.append(button("Admin", "cm-link", reports));
