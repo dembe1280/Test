@@ -14131,15 +14131,12 @@ document.addEventListener("DOMContentLoaded", () => {
         card.appendChild(label);
 
         const tools = [
+            ["Question papers", "Past papers and memos to view or download", () => mcOpenPapers()],
+            ["Study hub", "Study plan, weak topics, mark my answer, search papers", () => mcOpenHub("plan")],
             ["Flashcards", "Flip through topics one by one", () => addMessage(stCardFront(MC_STUDY.subject), "assistant")],
             ["Quiz me", "Multiple-choice questions with a score", () => addMessage(stQuizHtml(MC_STUDY.subject), "assistant")],
             ["Formula sheet", "All the formulas for the subject", () => addMessage(stFormulaSheet(MC_STUDY.subject), "assistant")],
-            ["Topic list", "Everything I can explain", () => addMessage(stTopicList(MC_STUDY.subject), "assistant")],
-            ["Mark my answer", "Photo of your answer, marked against the memo", () => mcOpenHub("mark")],
-            ["Search inside papers", "Find past questions by topic", () => mcOpenHub("search")],
-            ["My study plan", "Exam dates and a small plan every day", () => mcOpenHub("plan")],
-            ["My weak topics", "What to practise next", () => mcOpenHub("weak")],
-            ["Question papers", "Past papers and memos to view or download", () => mcOpenPapers()]
+            ["Topic list", "Everything I can explain", () => addMessage(stTopicList(MC_STUDY.subject), "assistant")]
         ];
 
         const doc = stReadyDoc();
@@ -14187,8 +14184,10 @@ document.addEventListener("DOMContentLoaded", () => {
             .mc-st-close{border:none;background:transparent;color:inherit;font-size:16px;cursor:pointer;min-width:36px;min-height:36px;border-radius:10px}
             .mc-st-close:hover{background:rgba(128,128,128,.2)}
             .mc-st-label{display:block;font-size:13px;opacity:.85;margin-bottom:10px}
-            .mc-st-select{display:block;width:100%;margin-top:4px;padding:10px;font-size:16px;border-radius:10px;border:1px solid rgba(128,128,128,.5);background:transparent;color:inherit}
+            .mc-st-select{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;margin-top:4px;padding:10px;font-size:16px;border-radius:10px;border:1px solid rgba(128,128,128,.5);background:transparent;color:inherit}
             .mc-st-select option{color:#111;background:#fff}
+            input[type=date].mc-st-select{-webkit-appearance:none;appearance:none;min-height:46px;line-height:1.2}
+            input[type=date].mc-st-select::-webkit-date-and-time-value{text-align:left}
             .mc-st-tool{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;padding:12px 14px;margin-top:8px;border-radius:12px;border:1px solid rgba(128,128,128,.4);background:rgba(128,128,128,.08);color:inherit;cursor:pointer;font:inherit}
             .mc-st-tool:hover{background:rgba(128,128,128,.18)}
             .mc-st-tool-name{font-weight:600;font-size:15px}
@@ -14764,7 +14763,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const st = document.createElement("style");
         st.id = "mcLhStyle";
         st.textContent = `
-            .lh-tabs{display:flex;gap:6px;margin:4px 0 12px;overflow-x:auto;padding-bottom:2px}
+            .lh-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}
             .lh-tab{flex:0 0 auto;padding:7px 12px;border-radius:999px;border:1px solid rgba(128,128,128,.45);background:rgba(128,128,128,.1);color:inherit;font:inherit;font-size:13px;cursor:pointer}
             .lh-tab.on{background:rgba(42,157,74,.22);border-color:#2a9d4a;font-weight:600}
             .lh-score{display:flex;align-items:baseline;gap:10px;margin:6px 0 4px}
@@ -14772,7 +14771,7 @@ document.addEventListener("DOMContentLoaded", () => {
             .lh-meter{height:9px;border-radius:6px;background:rgba(128,128,128,.25);overflow:hidden;margin:4px 0 8px}
             .lh-meter i{display:block;height:100%;border-radius:6px;background:#2a9d4a}
             .lh-meter.mid i{background:#d9a300}.lh-meter.bad i{background:#d64545}
-            .lh-box{border:1px solid rgba(128,128,128,.35);border-radius:12px;padding:10px 12px;margin:8px 0}
+            .lh-box{border:1px solid rgba(128,128,128,.35);border-radius:12px;padding:10px 12px;margin:8px 0;box-sizing:border-box;max-width:100%;overflow:hidden}
             .lh-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
             .lh-row small,.lh-sub{opacity:.75}
             .lh-task{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid rgba(128,128,128,.2)}
@@ -14996,7 +14995,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     /* ---------- the hub window ---------- */
 
-    const MC_LH_TABS = [["plan", "Study plan"], ["weak", "Weak topics"], ["mark", "Mark my answer"], ["search", "Search papers"]];
+    const MC_LH_TABS = [["papers", "Past papers"], ["plan", "Study plan"], ["weak", "Weak topics"], ["mark", "Mark my answer"], ["search", "Search papers"]];
     let mcLhToken = 0;
 
     function mcOpenHub(tab, preset) {
@@ -15011,7 +15010,7 @@ document.addEventListener("DOMContentLoaded", () => {
             card.querySelectorAll(".lh-tab").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
             body.onclick = null;
             body.innerHTML = `<p class="mc-qp-empty">Loading…</p>`;
-            const fn = { plan: mcLhPlanTab, weak: mcLhWeakTab, mark: mcLhMarkTab, search: mcLhSearchTab }[t] || mcLhPlanTab;
+            const fn = { papers: mcLhPapersTab, plan: mcLhPlanTab, weak: mcLhWeakTab, mark: mcLhMarkTab, search: mcLhSearchTab }[t] || mcLhPlanTab;
             Promise.resolve(fn(body, p || {}, () => mine === mcLhToken)).catch(e => {
                 if (mine !== mcLhToken) return;
                 console.error("Study hub:", e);
@@ -15040,7 +15039,7 @@ document.addEventListener("DOMContentLoaded", () => {
     function mcLhAct(b, show) {
         const act = b.getAttribute("data-lh");
         const go = (tab, preset) => { if (show) show(tab, preset); else mcOpenHub(tab, preset); };
-        if (act === "plan" || act === "weak" || act === "mark" || act === "search") go(act, { q: b.dataset.q, subject: b.dataset.subject });
+        if (act === "plan" || act === "weak" || act === "mark" || act === "search" || act === "papers") go(act, { q: b.dataset.q, subject: b.dataset.subject });
         else if (act === "open") qpOpenViewer(b.dataset.id);
         else if (act === "login") { try { window.MC.showLogin("Please log in to track your marks."); } catch (e) { /* ignore */ } }
         else if (act === "go") {
@@ -15051,6 +15050,35 @@ document.addEventListener("DOMContentLoaded", () => {
             else if (g === "quiz") { qpCloseOverlay("mcHub"); if (subject) MC_STUDY.subject = subject; addMessage(stQuizHtml(MC_STUDY.subject), "assistant"); }
             else if (g === "flash") { qpCloseOverlay("mcHub"); if (subject) MC_STUDY.subject = subject; addMessage(stCardFront(MC_STUDY.subject), "assistant"); }
         }
+    }
+
+    /* ----- Past papers (the papers already on the system) ----- */
+
+    async function mcLhPapersTab(body, preset, alive) {
+        const all = await qpAll().catch(() => []);
+        if (!alive()) return;
+        if (!all.length) { body.innerHTML = `<p class="mc-qp-empty">No question papers have been added yet.</p>`; return; }
+        const subjects = [...new Set(all.map(p => p.subject))].sort(mcPpBySubject);
+        const start = subjects.includes(preset.subject) ? preset.subject : subjects[0];
+        body.innerHTML =
+            `<p class="lh-sub">Every past paper and memo on Mastercommerce. Open one, then use Mark my answer or Search papers on it.</p>` +
+            `<label class="mc-st-label">Subject<select class="mc-st-select" id="lhPSub">${subjects.map(s => `<option value="${escapeHtml(s)}"${s === start ? " selected" : ""}>${escapeHtml(s)}</option>`).join("")}</select></label>` +
+            `<label class="mc-st-label">Show<select class="mc-st-select" id="lhPKind"><option value="q">Question papers</option><option value="m">Memos</option></select></label>` +
+            `<div id="lhPList"></div>`;
+        const sub = body.querySelector("#lhPSub"), kind = body.querySelector("#lhPKind"), list = body.querySelector("#lhPList");
+        const draw = () => {
+            const wantMemo = kind.value === "m";
+            const rows = all.filter(p => p.subject === sub.value && (wantMemo ? mcPpIsMemo(p) : !mcPpIsMemo(p) && !mcPpIsExtra(p)))
+                .sort((a, b) => (parseInt(b.year, 10) || 0) - (parseInt(a.year, 10) || 0) || String(a.title).localeCompare(String(b.title))).slice(0, 80);
+            list.innerHTML = rows.length ? rows.map(p => {
+                const label = [p.year, p.session, p.paper_no ? "Paper " + p.paper_no : "", p.grade ? "Grade " + String(p.grade).replace(/^grade\s*/i, "") : ""].filter(Boolean).join(" · ") || p.title;
+                return `<div class="lh-row"><span><strong>${escapeHtml(label)}</strong></span>` +
+                    `<span><button type="button" class="mc-st-btn" style="margin:0 6px 0 0" data-lh="open" data-id="${escapeHtml(p.id)}">Open</button>` +
+                    (wantMemo ? "" : `<button type="button" class="mc-st-btn" style="margin:0" data-lh="mark" data-subject="${escapeHtml(p.subject)}">Mark</button>`) + `</span></div>`;
+            }).join("") : `<p class="mc-qp-empty">Nothing here yet for this subject.</p>`;
+        };
+        sub.addEventListener("change", draw); kind.addEventListener("change", draw);
+        draw();
     }
 
     /* ----- Mark my answer ----- */
@@ -15240,7 +15268,8 @@ document.addEventListener("DOMContentLoaded", () => {
             const d = mcLhDaysBetween(today, e.exam_date);
             const when = d < 0 ? "finished" : d === 0 ? "today" : d === 1 ? "tomorrow" : "in " + d + " days";
             return `<div class="lh-row"><span><strong>${escapeHtml(e.subject)}${e.paper ? " " + escapeHtml(e.paper) : ""}</strong> <small>${escapeHtml(mcLhNiceDate(e.exam_date))} · ${when}</small></span>` +
-                `<button type="button" class="lh-x" data-lh="delexam" data-id="${escapeHtml(e.id)}" aria-label="Remove">✕</button></div>`;
+                `<span><button type="button" class="mc-st-btn" style="margin:0 6px 0 0" data-lh="go" data-go="papers" data-subject="${escapeHtml(e.subject)}">Papers</button>` +
+                `<button type="button" class="lh-x" data-lh="delexam" data-id="${escapeHtml(e.id)}" aria-label="Remove">✕</button></span></div>`;
         }).join("");
 
         const taskHtml = plan.map(p =>
@@ -15255,12 +15284,20 @@ document.addEventListener("DOMContentLoaded", () => {
             (plan.length ? `<h3>Today's plan</h3>${taskHtml}` : `<p>Add your exam dates below and I will build a small plan for every day.</p>`) +
             `<h3>My exams</h3>${examRows || `<p class="lh-sub">No exam dates yet.</p>`}` +
             `<div class="lh-box"><label class="mc-st-label">Subject<select class="mc-st-select" id="lhESub">${subjects.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("")}</select></label>` +
-            `<label class="mc-st-label">Paper (optional, for example P1)<input class="mc-st-select" id="lhEPaper" type="text" maxlength="20"></label>` +
+            `<label class="mc-st-label">Paper (from the papers on Mastercommerce)<select class="mc-st-select" id="lhEPaper"></select></label>` +
             `<label class="mc-st-label">Exam date<input class="mc-st-select" id="lhEDate" type="date" min="${today}"></label>` +
             `<button type="button" class="mc-st-btn" data-lh="addexam">Add exam</button><div id="lhEMsg" role="status"></div></div>` +
             (("Notification" in window && Notification.permission === "default")
                 ? `<button type="button" class="mc-st-btn" data-lh="notify">Remind me on this device</button>` : "") +
             (await mcLh.uid() ? "" : `<p class="lh-sub">You are not logged in, so your plan is saved on this device only. Log in to keep it everywhere.</p>`);
+
+        const eSub = body.querySelector("#lhESub"), ePap = body.querySelector("#lhEPaper");
+        const fillExamPapers = () => {
+            const nums = [...new Set(papers.filter(p => p.subject === eSub.value && !mcPpIsMemo(p) && !mcPpIsExtra(p))
+                .map(p => String(p.paper_no || "").replace(/^p(aper)?\s*/i, "").trim()).filter(Boolean))].sort();
+            ePap.innerHTML = `<option value="">All papers</option>` + nums.map(n => `<option value="P${escapeHtml(n)}">Paper ${escapeHtml(n)}</option>`).join("");
+        };
+        eSub.addEventListener("change", fillExamPapers); fillExamPapers();
 
         /* buttons that change data are handled here so the tab can redraw itself */
         body.onclick = async e => {
