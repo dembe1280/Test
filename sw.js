@@ -11,7 +11,7 @@
      libraries on other websites) is NOT touched at all.
    ========================================================= */
 
-const CACHE = "mastercommerce-v2";
+const CACHE = "mastercommerce-v3";
 
 const SHELL = [
   "./",
@@ -27,6 +27,7 @@ const SHELL = [
   "manifest.json",
   "icon.PNG",
   "favicon-48.png",
+  "favicon.ico",
   "favicon-192.png"
 ];
 
