@@ -11,7 +11,7 @@
      libraries on other websites) is NOT touched at all.
    ========================================================= */
 
-const CACHE = "mastercommerce-v1";
+const CACHE = "mastercommerce-v2";
 
 const SHELL = [
   "./",
@@ -19,11 +19,15 @@ const SHELL = [
   "style.css",
   "script.js",
   "business.js",
+  "mc-api.js",
+  "community.js",
+  "menu.js",
+  "inbox.js",
+  "mc-hub.js",
   "manifest.json",
-  "icon-192.png",
-  "icon-512.png",
-  "icon-maskable-512.png",
-  "apple-touch-icon.png"
+  "icon.PNG",
+  "favicon-48.png",
+  "favicon-192.png"
 ];
 
 self.addEventListener("install", event => {
