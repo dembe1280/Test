@@ -14129,6 +14129,22 @@ document.addEventListener("DOMContentLoaded", () => {
         select.addEventListener("change", () => { MC_STUDY.subject = select.value; });
         label.appendChild(select);
         card.appendChild(label);
+        /* add every subject that has papers on the system (flashcards and quizzes only exist for the core subjects) */
+        qpAll().then(all => {
+            const have = new Set(ST_SUBJECTS);
+            const extra = [...new Set((all || []).map(p => p.subject))].filter(x => x && !have.has(x)).sort(mcPpBySubject);
+            if (!extra.length || !select.isConnected) return;
+            const cur = select.value;
+            const core = ST_SUBJECTS.filter(x => x !== "All");
+            const list = ["All"].concat([...new Set(core.concat(extra))].sort(mcPpBySubject));
+            select.innerHTML = "";
+            list.forEach(x => {
+                const o = document.createElement("option");
+                o.value = x; o.textContent = x === "All" ? "All subjects" : x;
+                if (x === cur) o.selected = true;
+                select.appendChild(o);
+            });
+        }).catch(() => { /* keep the core list */ });
 
         const tools = [
             ["Question papers", "Past papers and memos to view or download", () => mcOpenPapers()],
@@ -15170,7 +15186,15 @@ document.addEventListener("DOMContentLoaded", () => {
                 const { data, error } = await mcLhSb().rpc("mc_search_papers", { p_query: q, p_subject: sub.value || null, p_limit: 25 });
                 if (error) throw error;
                 mcLhLogRequest(q, sub.value, (data || []).length > 0, "search");
-                if (!data || !data.length) { out.innerHTML = `<p class="mc-qp-empty">No matches. Try different words. Papers are being made searchable in batches, so newer papers may not be included yet.</p>`; return; }
+                if (!data || !data.length) {
+                    const words = q.toLowerCase().split(/\s+/).filter(w => w.length > 2);
+                    const named = papers.filter(p => (!sub.value || p.subject === sub.value) && !mcPpIsMemo(p) &&
+                        words.every(w => [p.title, p.subject, p.year, p.session, p.grade, p.paper_no].join(" ").toLowerCase().includes(w))).slice(0, 10);
+                    out.innerHTML = `<p class="mc-qp-empty">No matches inside the papers for "${escapeHtml(q)}". Papers are being made searchable in batches, so some may not be searchable yet.</p>` +
+                        (named.length ? `<h4>Papers with that in the name</h4>` + named.map(p => `<div class="lh-row"><span><strong>${escapeHtml(p.title)}</strong></span><button type="button" class="mc-st-btn" style="margin:0" data-lh="open" data-id="${escapeHtml(p.id)}">Open</button></div>`).join("") : "") +
+                        `<button type="button" class="mc-st-btn" data-lh="papers" data-subject="${escapeHtml(sub.value || "")}">Browse past papers</button>`;
+                    return;
+                }
                 out.innerHTML = data.map(r => {
                     const snip = escapeHtml(r.snippet || "").replace(/\[\[/g, "<mark>").replace(/\]\]/g, "</mark>");
                     const meta = [r.grade, r.session, r.year, r.paper_no ? "Paper " + r.paper_no : "", "page " + r.page].filter(Boolean).map(escapeHtml).join(" · ");
