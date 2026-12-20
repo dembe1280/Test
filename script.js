@@ -4462,7 +4462,7 @@ document.addEventListener("DOMContentLoaded", () => {
       overlay.id = "mcApiSettings";
       overlay.style.cssText = "position:fixed;inset:0;z-index:10000;background:#0008;display:flex;align-items:center;justify-content:center;padding:16px";
       const field = "box-sizing:border-box;width:100%;padding:11px;margin:7px 0 14px";
-      overlay.innerHTML = `<section style="background:var(--bg-primary,#fff);color:var(--text-primary,#222);border-radius:16px;padding:20px;width:min(460px,96vw);max-height:90vh;overflow:auto;box-shadow:0 12px 40px #0005"><h2>Owner AI Settings</h2><p style="font-size:13px;line-height:1.5">Saved to shared storage. Every learner uses these settings.</p><label>AI provider</label><select id="mcAIProvider" style="${field}">${Object.keys(MC_AI_PROVIDERS).map(k=>`<option value="${k}">${MC_AI_PROVIDERS[k].name}</option>`).join("")}</select><label id="mcAIKeyLabel">API key</label><input id="mcAIApiKey" type="password" autocomplete="off" placeholder="Paste the API key" style="box-sizing:border-box;width:100%;padding:12px;margin:7px 0 6px"><small id="mcAIKeyHint">Leave blank to keep the saved key.</small><div id="mcAIBaseRow" style="display:none"><label style="display:block;margin-top:14px">API address (must start with https://)</label><input id="mcAIBase" type="url" autocomplete="off" placeholder="https://api.example.com/v1" style="${field}"></div><label style="display:block;margin-top:14px">Model</label><select id="mcAIModel" style="${field}"></select><input id="mcAIModelCustom" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Or type a model name" style="${field};margin-top:-6px"><label>Response language</label><select id="mcAILanguage" style="${field}">${MC_AI_LANGUAGES.map(x=>`<option>${x}</option>`).join("")}</select><label>Teaching mode</label><select id="mcAIMode" style="${field}">${MC_AI_MODES.map(x=>`<option>${x}</option>`).join("")}</select><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button id="mcAISave" style="padding:11px;flex:1">Save for everyone</button><button id="mcAIClose" style="padding:11px">Close</button></div><button id="mcAIUsage" type="button" style="padding:11px;margin-top:10px;width:100%">Usage dashboard</button><button id="mcPremiumAdmin" type="button" style="padding:11px;margin-top:10px;width:100%">Premium & usage limits</button><button id="mcAIClear" type="button" style="padding:9px;margin-top:10px;width:100%">Remove the saved API key</button><p id="mcAIStatus" role="status" aria-live="polite">Loading settings…</p></section>`;
+      overlay.innerHTML = `<section style="background:var(--bg-primary,#fff);color:var(--text-primary,#222);border-radius:16px;padding:20px;width:min(460px,96vw);max-height:90vh;overflow:auto;box-shadow:0 12px 40px #0005"><h2>Owner AI Settings</h2><p style="font-size:13px;line-height:1.5">Saved to shared storage. Every learner uses these settings.</p><label>AI provider</label><select id="mcAIProvider" style="${field}">${Object.keys(MC_AI_PROVIDERS).map(k=>`<option value="${k}">${MC_AI_PROVIDERS[k].name}</option>`).join("")}</select><label id="mcAIKeyLabel">API key</label><input id="mcAIApiKey" type="password" autocomplete="off" placeholder="Paste the API key" style="box-sizing:border-box;width:100%;padding:12px;margin:7px 0 6px"><small id="mcAIKeyHint">Leave blank to keep the saved key.</small><div id="mcAIBaseRow" style="display:none"><label style="display:block;margin-top:14px">API address (must start with https://)</label><input id="mcAIBase" type="url" autocomplete="off" placeholder="https://api.example.com/v1" style="${field}"></div><label style="display:block;margin-top:14px">Model</label><select id="mcAIModel" style="${field}"></select><input id="mcAIModelCustom" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Or type a model name" style="${field};margin-top:-6px"><label>Response language</label><select id="mcAILanguage" style="${field}">${MC_AI_LANGUAGES.map(x=>`<option>${x}</option>`).join("")}</select><label>Teaching mode</label><select id="mcAIMode" style="${field}">${MC_AI_MODES.map(x=>`<option>${x}</option>`).join("")}</select><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button id="mcAISave" style="padding:11px;flex:1">Save for everyone</button><button id="mcAIClose" style="padding:11px">Close</button></div><button id="mcAIUsage" type="button" style="padding:11px;margin-top:10px;width:100%">Usage dashboard</button><button id="mcLearnDash" type="button" style="padding:11px;margin-top:10px;width:100%">Learning dashboard</button><button id="mcPremiumAdmin" type="button" style="padding:11px;margin-top:10px;width:100%">Premium & usage limits</button><button id="mcAIClear" type="button" style="padding:9px;margin-top:10px;width:100%">Remove the saved API key</button><p id="mcAIStatus" role="status" aria-live="polite">Loading settings…</p></section>`;
       document.body.appendChild(overlay);
       const $ = id => overlay.querySelector(id);
       const status = msg => { $("#mcAIStatus").textContent = msg; };
@@ -4540,6 +4540,7 @@ document.addEventListener("DOMContentLoaded", () => {
       };
 
       $("#mcAIUsage").onclick = () => mcUsageDashboard();
+      $("#mcLearnDash").onclick = () => mcLearningDashboard();
       $("#mcPremiumAdmin").onclick = async () => {
         const button = $("#mcPremiumAdmin"); button.disabled = true;
         try {
@@ -5615,6 +5616,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (typeof mcPaperRequest === "function" && mcPaperQuickHint(question)) {
             mcPaperRequest(question).then(res => {
                 if (!res) { mcRespond(question, thinkingRow); return; }
+                if (res.run) { res.run(thinkingRow); return; }
                 mcShowAnswer(thinkingRow, res.html);
                 if (res.open) res.open();
             }).catch(() => mcRespond(question, thinkingRow));
@@ -14033,6 +14035,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 });
 
                 const e = stPool(box.dataset.subject)[parseInt(box.dataset.idx, 10)];
+                mcLogAttempt(e.subject, e.item.topic, picked === correct);
                 let extra = `<p><strong>${picked === correct ? "Correct!" : "Not quite."}</strong> The answer is <strong>${escapeHtml(e.item.topic)}</strong>. Score: ${MC_STUDY.right} / ${MC_STUDY.total}</p>` +
                     `<p>${escapeHtml(e.item.information)}</p>`;
                 if (e.item.formulas && e.item.formulas.length) {
@@ -14132,6 +14135,10 @@ document.addEventListener("DOMContentLoaded", () => {
             ["Quiz me", "Multiple-choice questions with a score", () => addMessage(stQuizHtml(MC_STUDY.subject), "assistant")],
             ["Formula sheet", "All the formulas for the subject", () => addMessage(stFormulaSheet(MC_STUDY.subject), "assistant")],
             ["Topic list", "Everything I can explain", () => addMessage(stTopicList(MC_STUDY.subject), "assistant")],
+            ["Mark my answer", "Photo of your answer, marked against the memo", () => mcOpenHub("mark")],
+            ["Search inside papers", "Find past questions by topic", () => mcOpenHub("search")],
+            ["My study plan", "Exam dates and a small plan every day", () => mcOpenHub("plan")],
+            ["My weak topics", "What to practise next", () => mcOpenHub("weak")],
             ["Question papers", "Past papers and memos to view or download", () => mcOpenPapers()]
         ];
 
@@ -14613,8 +14620,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
     /* cheap check so ordinary chat never waits on the papers list */
     function mcPaperQuickHint(text) {
+        if (mcLhIntent(text)) return true;
         const low = String(text || "").toLowerCase();
-        return low.length <= 70 && /(papers?|memos?|memorand|marking|\bp\s?[1-3]\b|\b20[12]\d\b|\bnov|\boct|\bmay\b|\bjun|\bfeb|\bmarch\b)/.test(low);
+        return low.length <= 90 && /(papers?|memos?|memorand|marking|\bp\s?[1-3]\b|\b20[12]\d\b|\bnov|\boct|\bmay\b|\bjun|\bfeb|\bmarch\b|\bq(?:uestion)?\s?\d)/.test(low);
     }
 
     const mcPpEscRe = x => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -14639,13 +14647,13 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     /* returns null unless EVERY word is a subject or paper word */
-    function mcPpParse(low, subjects) {
+    function mcPpParse(low, subjects, extra) {
         const norm = " " + low.replace(/([a-z])(\d)/g, "$1 $2").replace(/(\d)([a-z])/g, "$1 $2") + " ";
         const found = mcPpFindSubject(norm, subjects);
         if (!found) return null;
         const s = found.rest;
         const tokens = s.split(/[^a-z0-9]+/).filter(Boolean);
-        for (const t of tokens) if (!MC_PP_WORDS.has(t) && !/^(?:[1-3]|1[0-2]|20[1-3]\d)$/.test(t)) return null;
+        for (const t of tokens) if (!MC_PP_WORDS.has(t) && !(extra && extra.has(t)) && !/^(?:[1-3]|1[0-2]|20[1-3]\d)$/.test(t)) return null;
         const has = re => tokens.some(t => re.test(t));
         const session = has(/^(?:supplementary|supp)$/) ? "Supplementary" : has(/^(?:exemplar|exemplars)$/) ? "Exemplar"
             : has(/^(?:nov|november|oct|october)$/) ? "November" : has(/^(?:may|june|jun)$/) ? "May/June"
@@ -14682,21 +14690,44 @@ document.addEventListener("DOMContentLoaded", () => {
     const mcPpButtons = list => list.slice(0, 10).map(m =>
         `<button type="button" class="mc-st-btn" data-mcpp="view" data-id="${escapeHtml(m.id)}">${escapeHtml(m.title)}<br><small>${qpMetaLine(m)}</small></button>`).join("");
 
-    /* Resolves to { html, open } when the message was a paper request, otherwise null (the AI answers as normal). */
+    const mcPpAskButtons = (list, qtext) => list.slice(0, 10).map(m =>
+        `<button type="button" class="mc-st-btn" data-mcpp="ask" data-id="${escapeHtml(m.id)}" data-q="${escapeHtml(qtext)}">${escapeHtml(m.title)}<br><small>${qpMetaLine(m)}</small></button>`).join("");
+
+    /* Resolves to { html, open?, run? } when the message was a request, otherwise null (the AI answers as normal).
+       open = something to open straight away; run(row) = an async answer that fills the chat bubble. */
     async function mcPaperRequest(text) {
-        const low = String(text || "").toLowerCase();
+        const intent = mcLhIntent(text);
+        if (intent) return { html: `<p>Opening your study hub…</p>`, open: () => mcOpenHub(intent.tab, { q: intent.q }) };
+
+        let low = String(text || "").toLowerCase();
+        let qref = "";
+        const qm = low.match(/\b(?:q|qu|question)\s*\.?\s*(\d{1,2}(?:\.\d{1,2}){0,3})\b/);
+        if (qm) { qref = qm[1]; low = low.replace(qm[0], " "); }
+
         let papers = qpLastList;
         if (!papers.length || Date.now() - mcPpCache.at > 5 * 60 * 1000) papers = await qpAll();
-        const q = mcPpParse(low, [...new Set(papers.map(p => p.subject))]);
+        const q = mcPpParse(low, [...new Set(papers.map(p => p.subject))], qref ? MC_LH_ASK_WORDS : null);
         if (!q) return null;
-        const label = [q.subject, q.paperNo ? "P" + q.paperNo : "", q.session, q.grade ? "Grade " + q.grade : "", q.year, q.memo ? "memo" : ""].filter(Boolean).join(" ");
+        const label = [q.subject, q.paperNo ? "P" + q.paperNo : "", q.session, q.grade ? "Grade " + q.grade : "", q.year, q.memo ? "memo" : "", qref ? "Q" + qref : ""].filter(Boolean).join(" ");
         const listBtn = `<button type="button" class="mc-st-btn" data-mcpp="list" data-subject="${escapeHtml(q.subject)}">See all ${escapeHtml(q.subject)} papers</button>`;
+
+        /* a question about one paper: explain it from the real paper and memo */
+        if (qref) {
+            const found = mcPpMatch(papers, q, false);
+            mcLhLogRequest(label, q.subject, found.length > 0, "typed");
+            if (!found.length) return { html: `<p>Sorry, I could not find <strong>${escapeHtml(label)}</strong> 😕 Here is what I have for ${escapeHtml(q.subject)}:</p>${listBtn}` };
+            const qtext = `Explain question ${qref} step by step, with the marks from the memo.`;
+            if (found.length === 1) return { html: `<p>Reading <strong>${escapeHtml(found[0].title)}</strong>…</p>`, run: row => mcLhAskPaper(found[0].id, qtext, row) };
+            return { html: `<p>Which paper is question ${escapeHtml(qref)} in?</p>${mcPpAskButtons(found, qtext)}` + (found.length > 10 ? `<p>Add the paper number, exam or year to narrow it down.</p>` : "") };
+        }
 
         /* only the subject, for example "economics papers": show that subject's papers */
         if (!q.paperNo && !q.session && !q.year && !q.grade && !q.memo) {
+            mcLhLogRequest(label, q.subject, true, "typed");
             return { html: `<p>Here are the <strong>${escapeHtml(q.subject)}</strong> past papers and memos 📄</p>${listBtn}`, open: () => mcOpenPapers({ subject: q.subject }) };
         }
         const found = mcPpMatch(papers, q, q.memo);
+        mcLhLogRequest(label, q.subject, found.length > 0, "typed");
         if (!found.length) {
             return { html: `<p>Sorry, I could not find <strong>${escapeHtml(label)}</strong> 😕 Here is what I have for ${escapeHtml(q.subject)}:</p>${listBtn}` };
         }
@@ -14715,6 +14746,694 @@ document.addEventListener("DOMContentLoaded", () => {
         if (b.getAttribute("data-mcpp") === "view") qpOpenViewer(b.dataset.id);
         else if (b.getAttribute("data-mcpp") === "list") mcOpenPapers({ subject: b.dataset.subject });
     });
+
+
+    /* =========================================================
+       STUDY HUB
+       Mark my answer · Search inside papers · Study plan · Weak topics
+       and the owner's Learning dashboard (opened from /admin2).
+       Needs the SQL file mastercommerce-learning.sql run once in Supabase,
+       and the new backend files deployed on Vercel.
+    ========================================================= */
+
+    const MC_LH_BACKEND = "https://mastercommerce-backend.vercel.app/api/";
+    const mcLhSb = () => (window.MC && window.MC.client) || null;
+
+    (function mcLhStyles() {
+        if (document.getElementById("mcLhStyle")) return;
+        const st = document.createElement("style");
+        st.id = "mcLhStyle";
+        st.textContent = `
+            .lh-tabs{display:flex;gap:6px;margin:4px 0 12px;overflow-x:auto;padding-bottom:2px}
+            .lh-tab{flex:0 0 auto;padding:7px 12px;border-radius:999px;border:1px solid rgba(128,128,128,.45);background:rgba(128,128,128,.1);color:inherit;font:inherit;font-size:13px;cursor:pointer}
+            .lh-tab.on{background:rgba(42,157,74,.22);border-color:#2a9d4a;font-weight:600}
+            .lh-score{display:flex;align-items:baseline;gap:10px;margin:6px 0 4px}
+            .lh-score b{font-size:30px;line-height:1}
+            .lh-meter{height:9px;border-radius:6px;background:rgba(128,128,128,.25);overflow:hidden;margin:4px 0 8px}
+            .lh-meter i{display:block;height:100%;border-radius:6px;background:#2a9d4a}
+            .lh-meter.mid i{background:#d9a300}.lh-meter.bad i{background:#d64545}
+            .lh-box{border:1px solid rgba(128,128,128,.35);border-radius:12px;padding:10px 12px;margin:8px 0}
+            .lh-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+            .lh-row small,.lh-sub{opacity:.75}
+            .lh-task{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid rgba(128,128,128,.2)}
+            .lh-task input{margin-top:3px;width:18px;height:18px;flex:0 0 auto}
+            .lh-task.done span{text-decoration:line-through;opacity:.6}
+            .lh-x{border:0;background:none;color:inherit;font-size:16px;cursor:pointer;opacity:.7}
+            .lh-snip mark{background:rgba(255,214,0,.45);color:inherit;border-radius:3px;padding:0 2px}
+            .lh-err{color:#d64545}
+            .lh-ok{color:#2a9d4a}
+            .lh-ul{margin:4px 0 8px 18px;padding:0}
+        `;
+        document.head.appendChild(st);
+    })();
+
+    const mcLhToday = () => new Date(Date.now() + 2 * 3600 * 1000).toISOString().slice(0, 10);   /* South Africa time */
+    const mcLhDayMs = s => { const [y, m, d] = String(s).slice(0, 10).split("-").map(Number); return Date.UTC(y, m - 1, d); };
+    const mcLhDaysBetween = (a, b) => Math.round((mcLhDayMs(b) - mcLhDayMs(a)) / 86400000);
+    const mcLhNiceDate = s => { try { return new Date(mcLhDayMs(s)).toLocaleDateString("en-ZA", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }); } catch (e) { return s; } };
+    const mcLhPct = (a, b) => (b > 0 ? Math.round(a / b * 100) : 0);
+    const mcLhTone = p => (p < 50 ? "bad" : p < 70 ? "mid" : "");
+
+    async function mcLhSession() {
+        const sb = mcLhSb();
+        if (!sb) return null;
+        try { const r = await sb.auth.getSession(); return (r && r.data && r.data.session) || null; } catch (e) { return null; }
+    }
+
+    /* calls one of the new backend endpoints as the logged-in learner */
+    async function mcLhCall(path, payload) {
+        const sess = await mcLhSession();
+        if (!sess) {
+            try { window.MC.showLogin("Please log in to use this."); } catch (e) { /* ignore */ }
+            const err = new Error("Please log in first.");
+            err.login = true;
+            throw err;
+        }
+        let res;
+        try {
+            res = await fetch(MC_LH_BACKEND + path, {
+                method: "POST",
+                headers: { Authorization: "Bearer " + sess.access_token, "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+        } catch (e) { throw new Error("Could not reach the server. Check the internet connection."); }
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            let msg = data.error || "Request failed (" + res.status + ").";
+            if (data.code === "USAGE_LIMIT" && data.seconds_until_reset) {
+                const m = Math.ceil(data.seconds_until_reset / 60);
+                msg += " Your credits come back in " + (m >= 60 ? Math.floor(m / 60) + " h " + (m % 60) + " min" : m + " min") + ".";
+            }
+            const err = new Error(msg);
+            err.code = data.code;
+            throw err;
+        }
+        return data;
+    }
+
+    /* shrinks a photo so a few of them fit in one request */
+    function mcLhImage(file) {
+        return new Promise((resolve, reject) => {
+            const url = URL.createObjectURL(file);
+            const img = new Image();
+            img.onload = () => {
+                try {
+                    const max = 1500, k = Math.min(1, max / Math.max(img.width, img.height));
+                    const c = document.createElement("canvas");
+                    c.width = Math.max(1, Math.round(img.width * k));
+                    c.height = Math.max(1, Math.round(img.height * k));
+                    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+                    const data = c.toDataURL("image/jpeg", 0.8).split(",")[1];
+                    URL.revokeObjectURL(url);
+                    resolve({ mimeType: "image/jpeg", data });
+                } catch (e) { URL.revokeObjectURL(url); reject(e); }
+            };
+            img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("That photo could not be opened.")); };
+            img.src = url;
+        });
+    }
+
+    /* ---------- the learner's data (cloud when logged in, this device otherwise) ---------- */
+
+    const mcLhLocalGet = (k, d) => { try { const v = JSON.parse(localStorage.getItem("mcLh_" + k) || "null"); return v == null ? d : v; } catch (e) { return d; } };
+    const mcLhLocalSet = (k, v) => { try { localStorage.setItem("mcLh_" + k, JSON.stringify(v)); } catch (e) { /* ignore */ } };
+
+    const mcLh = {
+        async uid() { const s = await mcLhSession(); return s ? s.user.id : null; },
+
+        async exams() {
+            const uid = await this.uid();
+            if (uid) {
+                const { data, error } = await mcLhSb().from("mc_exam_dates").select("id,subject,paper,exam_date").order("exam_date");
+                if (error) throw error;
+                return data || [];
+            }
+            return mcLhLocalGet("exams", []);
+        },
+        async addExam(subject, paper, date) {
+            const uid = await this.uid();
+            if (uid) {
+                const { error } = await mcLhSb().from("mc_exam_dates").insert({ user_id: uid, subject, paper: paper || null, exam_date: date });
+                if (error) throw error;
+                return;
+            }
+            const list = mcLhLocalGet("exams", []);
+            list.push({ id: "l" + Date.now(), subject, paper: paper || null, exam_date: date });
+            mcLhLocalSet("exams", list);
+        },
+        async delExam(id) {
+            const uid = await this.uid();
+            if (uid && !String(id).startsWith("l")) {
+                const { error } = await mcLhSb().from("mc_exam_dates").delete().eq("id", id);
+                if (error) throw error;
+                return;
+            }
+            mcLhLocalSet("exams", mcLhLocalGet("exams", []).filter(e => e.id !== id));
+        },
+
+        /* which plan tasks were ticked, per day */
+        async doneMap() {
+            const since = new Date(Date.now() - 70 * 86400000).toISOString().slice(0, 10);
+            const uid = await this.uid();
+            const map = {};
+            if (uid) {
+                const { data, error } = await mcLhSb().from("mc_study_done").select("day,task_key").gte("day", since);
+                if (error) throw error;
+                (data || []).forEach(r => { (map[r.day] = map[r.day] || []).push(r.task_key); });
+                return map;
+            }
+            return mcLhLocalGet("done", {});
+        },
+        async setDone(day, key, on) {
+            const uid = await this.uid();
+            if (uid) {
+                const sb = mcLhSb();
+                const { error } = on
+                    ? await sb.from("mc_study_done").upsert({ user_id: uid, day, task_key: key })
+                    : await sb.from("mc_study_done").delete().eq("day", day).eq("task_key", key);
+                if (error) throw error;
+                return;
+            }
+            const map = mcLhLocalGet("done", {});
+            const set = new Set(map[day] || []);
+            on ? set.add(key) : set.delete(key);
+            map[day] = [...set];
+            mcLhLocalSet("done", map);
+        },
+
+        /* marks and quiz answers (logged-in learners only) */
+        async attempts() {
+            const uid = await this.uid();
+            if (!uid) return null;
+            const { data, error } = await mcLhSb().from("mc_attempts")
+                .select("subject,topic,score,max_score,source,created_at").order("created_at", { ascending: false }).limit(1000);
+            if (error) throw error;
+            return data || [];
+        }
+    };
+
+    /* quiz answers feed "My weak topics" too (silent; nothing happens for guests) */
+    async function mcLogAttempt(subject, topic, correct) {
+        try {
+            const uid = await mcLh.uid();
+            if (!uid || !subject || !topic) return;
+            await mcLhSb().from("mc_attempts").insert({ user_id: uid, subject, topic: String(topic).slice(0, 60), score: correct ? 1 : 0, max_score: 1, source: "quiz" });
+        } catch (e) { /* tracking must never get in the way of the quiz */ }
+    }
+
+    function mcLhLogRequest(q, subject, found, kind) {
+        try {
+            const sb = mcLhSb();
+            if (!sb) return;
+            sb.rpc("mc_log_paper_request", { p_q: String(q || "").slice(0, 200), p_subject: subject || null, p_found: !!found, p_kind: kind }).then(() => {}, () => {});
+        } catch (e) { /* ignore */ }
+    }
+
+    /* weak topics, worked out from the attempts */
+    function mcLhWeak(attempts) {
+        const map = new Map();
+        (attempts || []).forEach(a => {
+            const key = a.subject + "|" + String(a.topic).toLowerCase();
+            const o = map.get(key) || { subject: a.subject, topic: a.topic, score: 0, max: 0, n: 0, last: a.created_at };
+            o.score += Number(a.score) || 0; o.max += Number(a.max_score) || 0; o.n++;
+            if (a.created_at > o.last) o.last = a.created_at;
+            map.set(key, o);
+        });
+        return [...map.values()].map(o => Object.assign(o, { pct: mcLhPct(o.score, o.max) }))
+            .sort((a, b) => a.pct - b.pct || b.n - a.n);
+    }
+
+    /* today's plan: for the exams that are coming up, 3 small tasks per subject */
+    function mcLhBuildPlan(exams, weak, today) {
+        const upcoming = exams.filter(e => e.exam_date >= today).sort((a, b) => a.exam_date.localeCompare(b.exam_date));
+        const seen = new Set(), picks = [];
+        upcoming.forEach(e => { if (!seen.has(e.subject) && picks.length < 3) { seen.add(e.subject); picks.push(e); } });
+        const dayNo = Math.floor(mcLhDayMs(today) / 86400000);
+        return picks.map(e => {
+            const days = mcLhDaysBetween(today, e.exam_date);
+            const mine = weak.filter(w => w.subject === e.subject && w.pct < 75).slice(0, 3);
+            const topic = mine.length ? mine[dayNo % mine.length].topic : "";
+            const tasks = [
+                topic
+                    ? { key: e.subject + "|weak", text: "Fix a weak spot: " + topic, act: { go: "search", q: topic, subject: e.subject } }
+                    : { key: e.subject + "|revise", text: "Revise one topic from your notes", act: { go: "flash", subject: e.subject } },
+                { key: e.subject + "|mark", text: "Do one past-paper question, then mark your answer", act: { go: "mark", subject: e.subject } },
+                { key: e.subject + "|quiz", text: "Quiz yourself with 5 questions", act: { go: "quiz", subject: e.subject } }
+            ];
+            if (days <= 7) tasks.push({ key: e.subject + "|full", text: "Do a full past paper in exam time", act: { go: "papers", subject: e.subject } });
+            return { exam: e, days, tasks };
+        });
+    }
+
+    function mcLhStreak(doneMap, attempts, today) {
+        const days = new Set(Object.keys(doneMap).filter(d => (doneMap[d] || []).length));
+        (attempts || []).forEach(a => days.add(new Date(new Date(a.created_at).getTime() + 2 * 3600 * 1000).toISOString().slice(0, 10)));
+        let d = today, n = 0;
+        if (!days.has(d)) d = new Date(mcLhDayMs(today) - 86400000).toISOString().slice(0, 10);
+        while (days.has(d)) { n++; d = new Date(mcLhDayMs(d) - 86400000).toISOString().slice(0, 10); }
+        return n;
+    }
+
+    /* ---------- the hub window ---------- */
+
+    const MC_LH_TABS = [["plan", "Study plan"], ["weak", "Weak topics"], ["mark", "Mark my answer"], ["search", "Search papers"]];
+    let mcLhToken = 0;
+
+    function mcOpenHub(tab, preset) {
+        const { card } = qpMakeOverlay("mcHub", "Study hub", true);
+        card.innerHTML =
+            `<div class="mc-st-head"><strong>Study hub</strong><button type="button" class="mc-st-close" data-lh="close" aria-label="Close">✕</button></div>` +
+            `<div class="lh-tabs">${MC_LH_TABS.map(([k, n]) => `<button type="button" class="lh-tab" data-lh="tab" data-tab="${k}">${n}</button>`).join("")}</div>` +
+            `<div id="lhBody"></div>`;
+        const body = card.querySelector("#lhBody");
+        const show = (t, p) => {
+            const mine = ++mcLhToken;
+            card.querySelectorAll(".lh-tab").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
+            body.onclick = null;
+            body.innerHTML = `<p class="mc-qp-empty">Loading…</p>`;
+            const fn = { plan: mcLhPlanTab, weak: mcLhWeakTab, mark: mcLhMarkTab, search: mcLhSearchTab }[t] || mcLhPlanTab;
+            Promise.resolve(fn(body, p || {}, () => mine === mcLhToken)).catch(e => {
+                if (mine !== mcLhToken) return;
+                console.error("Study hub:", e);
+                body.innerHTML = `<p class="mc-qp-empty lh-err">${escapeHtml(mcLhFriendly(e))}</p>`;
+            });
+        };
+        card._lhShow = show;
+        card.addEventListener("click", e => {
+            const b = e.target.closest("[data-lh]");
+            if (!b) return;
+            const act = b.getAttribute("data-lh");
+            if (act === "close") qpCloseOverlay("mcHub");
+            else if (act === "tab") show(b.dataset.tab);
+            else mcLhAct(b, show);
+        });
+        show(tab || "plan", preset);
+    }
+
+    function mcLhFriendly(e) {
+        const m = String((e && e.message) || e || "");
+        if (/does not exist|schema cache|relation .* does not exist|could not find the function/i.test(m)) return "This feature is not switched on yet. The owner needs to run the learning SQL file in Supabase.";
+        return m || "Something went wrong. Please try again.";
+    }
+
+    /* one handler for every data-lh button, in the hub and in chat messages */
+    function mcLhAct(b, show) {
+        const act = b.getAttribute("data-lh");
+        const go = (tab, preset) => { if (show) show(tab, preset); else mcOpenHub(tab, preset); };
+        if (act === "plan" || act === "weak" || act === "mark" || act === "search") go(act, { q: b.dataset.q, subject: b.dataset.subject });
+        else if (act === "open") qpOpenViewer(b.dataset.id);
+        else if (act === "login") { try { window.MC.showLogin("Please log in to track your marks."); } catch (e) { /* ignore */ } }
+        else if (act === "go") {
+            const g = b.dataset.go, subject = b.dataset.subject, q = b.dataset.q;
+            if (g === "search") go("search", { q, subject });
+            else if (g === "mark") go("mark", { subject });
+            else if (g === "papers") { qpCloseOverlay("mcHub"); mcOpenPapers({ subject }); }
+            else if (g === "quiz") { qpCloseOverlay("mcHub"); if (subject) MC_STUDY.subject = subject; addMessage(stQuizHtml(MC_STUDY.subject), "assistant"); }
+            else if (g === "flash") { qpCloseOverlay("mcHub"); if (subject) MC_STUDY.subject = subject; addMessage(stCardFront(MC_STUDY.subject), "assistant"); }
+        }
+    }
+
+    /* ----- Mark my answer ----- */
+
+    async function mcLhMarkTab(body, preset, alive) {
+        const all = (await qpAll()).filter(p => !mcPpIsMemo(p) && !mcPpIsExtra(p));
+        if (!alive()) return;
+        if (!all.length) { body.innerHTML = `<p class="mc-qp-empty">No question papers have been added yet.</p>`; return; }
+        const subjects = [...new Set(all.map(p => p.subject))].sort(mcPpBySubject);
+        const startSub = subjects.includes(preset.subject) ? preset.subject : subjects[0];
+        body.innerHTML =
+            `<p class="lh-sub">Take a clear photo of your handwritten answer. I mark it against the official memo and show where you lost marks.</p>` +
+            `<label class="mc-st-label">Subject<select class="mc-st-select" id="lhMSub">${subjects.map(s => `<option value="${escapeHtml(s)}"${s === startSub ? " selected" : ""}>${escapeHtml(s)}</option>`).join("")}</select></label>` +
+            `<label class="mc-st-label">Paper<select class="mc-st-select" id="lhMPaper"></select></label>` +
+            `<label class="mc-st-label">Which question? (optional, for example 2.3)<input class="mc-st-select" id="lhMQ" type="text" maxlength="12" placeholder="2.3"></label>` +
+            `<label class="mc-st-label">Photo of your answer (up to 3)<input class="mc-st-select" id="lhMFiles" type="file" accept="image/*" multiple></label>` +
+            `<button type="button" class="mc-st-btn" id="lhMGo">Mark my answer</button>` +
+            `<div id="lhMOut" role="status"></div>`;
+        const subSel = body.querySelector("#lhMSub"), papSel = body.querySelector("#lhMPaper"), out = body.querySelector("#lhMOut"), go = body.querySelector("#lhMGo");
+        const fillPapers = () => {
+            const list = all.filter(p => p.subject === subSel.value)
+                .sort((a, b) => (parseInt(b.year, 10) || 0) - (parseInt(a.year, 10) || 0) || String(a.title).localeCompare(String(b.title))).slice(0, 300);
+            papSel.innerHTML = list.map(p => {
+                const label = [p.year, p.session, p.paper_no ? "Paper " + p.paper_no : "", p.grade].filter(Boolean).join(" · ") || p.title;
+                return `<option value="${escapeHtml(p.id)}">${escapeHtml(label)}</option>`;
+            }).join("");
+        };
+        fillPapers();
+        subSel.addEventListener("change", fillPapers);
+
+        go.addEventListener("click", async () => {
+            const files = [...body.querySelector("#lhMFiles").files].slice(0, 3);
+            if (!papSel.value) { out.innerHTML = `<p class="lh-err">Choose the paper you answered.</p>`; return; }
+            if (!files.length) { out.innerHTML = `<p class="lh-err">Add a photo of your answer first.</p>`; return; }
+            go.disabled = true;
+            out.innerHTML = `<p class="mc-qp-empty">Marking… this can take up to a minute.</p>`;
+            try {
+                const images = [];
+                for (const f of files) images.push(await mcLhImage(f));
+                const r = await mcLhCall("mark", { paper_id: papSel.value, question_ref: body.querySelector("#lhMQ").value.trim(), images });
+                out.innerHTML = mcLhMarkHtml(r);
+            } catch (e) {
+                out.innerHTML = `<p class="lh-err">${escapeHtml(mcLhFriendly(e))}</p>`;
+            } finally { go.disabled = false; }
+        });
+    }
+
+    function mcLhMarkHtml(r) {
+        if (!r.readable) return `<div class="lh-box"><p>${escapeHtml(r.summary)}</p></div>`;
+        const tone = mcLhTone(r.pct);
+        const li = a => (a || []).map(x => `<li>${escapeHtml(x)}</li>`).join("");
+        const lost = (r.lost_marks || []).map(x =>
+            `<li><strong>${escapeHtml(x.where || "Answer")}</strong>${x.marks ? ` (−${escapeHtml(String(x.marks))})` : ""}: ${escapeHtml(x.why)}` +
+            (x.fix ? `<br><small>Write instead: ${escapeHtml(x.fix)}</small>` : "") + `</li>`).join("");
+        return `<div class="lh-box">` +
+            `<div class="lh-score"><b>${escapeHtml(String(r.score))} / ${escapeHtml(String(r.max_score))}</b><span>${r.pct}%${r.question_ref ? " · " + escapeHtml(r.question_ref) : ""}</span></div>` +
+            `<div class="lh-meter ${tone}"><i style="width:${Math.max(3, r.pct)}%"></i></div>` +
+            `<p>${escapeHtml(r.summary)}</p>` +
+            (r.memo_used ? "" : `<p class="lh-sub">No memo was found for this paper, so this was marked from subject knowledge.</p>`) +
+            (lost ? `<h4>Where marks were lost</h4><ul class="lh-ul">${lost}</ul>` : "") +
+            (r.strengths && r.strengths.length ? `<h4>Done well</h4><ul class="lh-ul">${li(r.strengths)}</ul>` : "") +
+            (r.next_steps && r.next_steps.length ? `<h4>Next steps</h4><ul class="lh-ul">${li(r.next_steps)}</ul>` : "") +
+            `<p class="lh-sub">Topic: ${escapeHtml(r.topic)}${r.saved ? " · saved to My weak topics" : ""}</p>` +
+            `<button type="button" class="mc-st-btn" data-lh="search" data-q="${escapeHtml(r.topic)}" data-subject="${escapeHtml((r.paper && r.paper.subject) || "")}">Find more questions on this</button>` +
+            `<button type="button" class="mc-st-btn" data-lh="weak">My weak topics</button></div>`;
+    }
+
+    /* ----- Search inside papers ----- */
+
+    async function mcLhSearchTab(body, preset, alive) {
+        const papers = await qpAll().catch(() => []);
+        if (!alive()) return;
+        const subjects = [...new Set(papers.map(p => p.subject))].sort(mcPpBySubject);
+        body.innerHTML =
+            `<p class="lh-sub">Search the words inside every past paper, for example <em>WACC</em>, <em>cash budget</em> or <em>photosynthesis</em>.</p>` +
+            `<label class="mc-st-label">Search for<input class="mc-st-select" id="lhSQ" type="search" placeholder="Type a topic or key words"></label>` +
+            `<label class="mc-st-label">Subject<select class="mc-st-select" id="lhSSub"><option value="">All subjects</option>${subjects.map(s => `<option value="${escapeHtml(s)}"${s === preset.subject ? " selected" : ""}>${escapeHtml(s)}</option>`).join("")}</select></label>` +
+            `<button type="button" class="mc-st-btn" id="lhSGo">Search</button><div id="lhSOut" role="status"></div>`;
+        const input = body.querySelector("#lhSQ"), sub = body.querySelector("#lhSSub"), out = body.querySelector("#lhSOut"), go = body.querySelector("#lhSGo");
+        if (preset.q) input.value = preset.q;
+        const byId = new Map(papers.map(p => [p.id, p]));
+
+        const run = async () => {
+            const q = input.value.trim();
+            if (q.length < 3) { out.innerHTML = `<p class="lh-err">Type at least 3 letters.</p>`; return; }
+            go.disabled = true;
+            out.innerHTML = `<p class="mc-qp-empty">Searching…</p>`;
+            try {
+                const { data, error } = await mcLhSb().rpc("mc_search_papers", { p_query: q, p_subject: sub.value || null, p_limit: 25 });
+                if (error) throw error;
+                mcLhLogRequest(q, sub.value, (data || []).length > 0, "search");
+                if (!data || !data.length) { out.innerHTML = `<p class="mc-qp-empty">No matches. Try different words. Papers are being made searchable in batches, so newer papers may not be included yet.</p>`; return; }
+                out.innerHTML = data.map(r => {
+                    const snip = escapeHtml(r.snippet || "").replace(/\[\[/g, "<mark>").replace(/\]\]/g, "</mark>");
+                    const meta = [r.grade, r.session, r.year, r.paper_no ? "Paper " + r.paper_no : "", "page " + r.page].filter(Boolean).map(escapeHtml).join(" · ");
+                    return `<div class="lh-box"><strong>${escapeHtml(r.title)}</strong><div class="lh-sub">${escapeHtml(r.subject)} · ${meta}</div>` +
+                        `<p class="lh-snip">…${snip}…</p>` +
+                        (byId.has(r.paper_id) ? `<button type="button" class="mc-st-btn" data-lh="open" data-id="${escapeHtml(r.paper_id)}">Open paper</button>` : "") +
+                        `<button type="button" class="mc-st-btn" data-lh="askform" data-id="${escapeHtml(r.paper_id)}">Ask AI about this paper</button>` +
+                        `<div class="lh-ask" data-for="${escapeHtml(r.paper_id)}"></div></div>`;
+                }).join("");
+            } catch (e) {
+                out.innerHTML = `<p class="lh-err">${escapeHtml(mcLhFriendly(e))}</p>`;
+            } finally { go.disabled = false; }
+        };
+        go.addEventListener("click", run);
+        input.addEventListener("keydown", e => { if (e.key === "Enter") run(); });
+
+        out.addEventListener("click", e => {
+            const b = e.target.closest('[data-lh="askform"],[data-lh="askgo"]');
+            if (!b) return;
+            e.stopPropagation();
+            const box = b.closest(".lh-box").querySelector(".lh-ask");
+            if (b.dataset.lh === "askform") {
+                box.innerHTML = `<input class="mc-st-select" type="text" maxlength="300" placeholder="For example: Explain question 2.3" data-lh-q>` +
+                    `<button type="button" class="mc-st-btn" data-lh="askgo" data-id="${escapeHtml(b.dataset.id)}">Ask</button><div class="lh-ans"></div>`;
+                box.querySelector("input").focus();
+            } else {
+                const q = box.querySelector("[data-lh-q]").value.trim(), ans = box.querySelector(".lh-ans");
+                if (q.length < 3) { ans.innerHTML = `<p class="lh-err">Type your question first.</p>`; return; }
+                b.disabled = true;
+                ans.innerHTML = `<p class="mc-qp-empty">Reading the paper…</p>`;
+                mcLhCall("paper-ask", { paper_id: b.dataset.id, question: q })
+                    .then(r => { ans.innerHTML = mcRenderMarkdown(r.answer); })
+                    .catch(err => { ans.innerHTML = `<p class="lh-err">${escapeHtml(mcLhFriendly(err))}</p>`; })
+                    .finally(() => { b.disabled = false; });
+            }
+        });
+        if (preset.q) run();
+    }
+
+    /* ----- My weak topics ----- */
+
+    async function mcLhWeakTab(body, preset, alive) {
+        const attempts = await mcLh.attempts();
+        if (!alive()) return;
+        if (attempts === null) {
+            body.innerHTML = `<p>Log in and your marked answers and quiz results are tracked here, so I can show which topics need work.</p>` +
+                `<button type="button" class="mc-st-btn" data-lh="login">Log in</button>`;
+            return;
+        }
+        if (!attempts.length) {
+            body.innerHTML = `<p>Nothing here yet. Mark an answer or take a quiz and your results show up here.</p>` +
+                `<button type="button" class="mc-st-btn" data-lh="mark">Mark my answer</button>`;
+            return;
+        }
+        const weak = mcLhWeak(attempts);
+        const subjects = [...new Set(weak.map(w => w.subject))].sort(mcPpBySubject);
+        const marked = attempts.filter(a => a.source === "mark"), quiz = attempts.filter(a => a.source === "quiz");
+        const avg = a => mcLhPct(a.reduce((s, x) => s + Number(x.score), 0), a.reduce((s, x) => s + Number(x.max_score), 0));
+        body.innerHTML =
+            `<div class="lh-row"><div><b>${marked.length}</b><div class="lh-sub">answers marked${marked.length ? " · avg " + avg(marked) + "%" : ""}</div></div>` +
+            `<div><b>${quiz.length}</b><div class="lh-sub">quiz answers${quiz.length ? " · " + avg(quiz) + "% right" : ""}</div></div></div>` +
+            `<label class="mc-st-label">Subject<select class="mc-st-select" id="lhWSub"><option value="">All subjects</option>${subjects.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("")}</select></label>` +
+            `<div id="lhWList"></div>`;
+        const list = body.querySelector("#lhWList"), sel = body.querySelector("#lhWSub");
+        const draw = () => {
+            const rows = weak.filter(w => !sel.value || w.subject === sel.value).slice(0, 15);
+            list.innerHTML = rows.map(w =>
+                `<div class="lh-box"><div class="lh-row"><strong>${escapeHtml(w.topic)}</strong><span>${w.pct}%</span></div>` +
+                `<div class="lh-meter ${mcLhTone(w.pct)}"><i style="width:${Math.max(3, w.pct)}%"></i></div>` +
+                `<div class="lh-sub">${escapeHtml(w.subject)} · ${w.n} attempt${w.n === 1 ? "" : "s"}</div>` +
+                `<button type="button" class="mc-st-btn" data-lh="search" data-q="${escapeHtml(w.topic)}" data-subject="${escapeHtml(w.subject)}">Find questions</button>` +
+                `<button type="button" class="mc-st-btn" data-lh="mark" data-subject="${escapeHtml(w.subject)}">Mark an answer</button></div>`).join("");
+        };
+        sel.addEventListener("change", draw);
+        draw();
+    }
+
+    /* ----- Study plan ----- */
+
+    async function mcLhPlanTab(body, preset, alive) {
+        const today = mcLhToday();
+        const [exams, doneMap, attempts] = await Promise.all([mcLh.exams(), mcLh.doneMap(), mcLh.attempts().catch(() => null)]);
+        if (!alive()) return;
+        const papers = await qpAll().catch(() => []);
+        const subjects = [...new Set(papers.map(p => p.subject))].sort(mcPpBySubject);
+        if (!subjects.length) subjects.push("Accounting", "Economics", "Mathematics", "Business Studies");
+        const weak = mcLhWeak(attempts || []);
+        const plan = mcLhBuildPlan(exams, weak, today);
+        const doneToday = new Set(doneMap[today] || []);
+        const streak = mcLhStreak(doneMap, attempts, today);
+        const total = plan.reduce((n, p) => n + p.tasks.length, 0);
+        const ticked = plan.reduce((n, p) => n + p.tasks.filter(t => doneToday.has(t.key)).length, 0);
+
+        const examRows = exams.slice().sort((a, b) => a.exam_date.localeCompare(b.exam_date)).map(e => {
+            const d = mcLhDaysBetween(today, e.exam_date);
+            const when = d < 0 ? "finished" : d === 0 ? "today" : d === 1 ? "tomorrow" : "in " + d + " days";
+            return `<div class="lh-row"><span><strong>${escapeHtml(e.subject)}${e.paper ? " " + escapeHtml(e.paper) : ""}</strong> <small>${escapeHtml(mcLhNiceDate(e.exam_date))} · ${when}</small></span>` +
+                `<button type="button" class="lh-x" data-lh="delexam" data-id="${escapeHtml(e.id)}" aria-label="Remove">✕</button></div>`;
+        }).join("");
+
+        const taskHtml = plan.map(p =>
+            `<h4>${escapeHtml(p.exam.subject)} <small>· ${p.days === 0 ? "exam today" : p.days + " day" + (p.days === 1 ? "" : "s") + " to go"}</small></h4>` +
+            p.tasks.map(t => `<div class="lh-task${doneToday.has(t.key) ? " done" : ""}"><input type="checkbox" data-lh="task" data-key="${escapeHtml(t.key)}"${doneToday.has(t.key) ? " checked" : ""} aria-label="Done">` +
+                `<span style="flex:1">${escapeHtml(t.text)}</span>` +
+                `<button type="button" class="mc-st-btn" style="margin:0" data-lh="go" data-go="${t.act.go}" data-subject="${escapeHtml(t.act.subject || "")}" data-q="${escapeHtml(t.act.q || "")}">Go</button></div>`).join("")).join("");
+
+        body.innerHTML =
+            `<div class="lh-row"><strong>${streak ? "🔥 " + streak + " day streak" : "Start your streak today"}</strong><span class="lh-sub">${plan.length ? ticked + " of " + total + " done today" : ""}</span></div>` +
+            (plan.length ? `<div class="lh-meter"><i style="width:${total ? Math.max(3, mcLhPct(ticked, total)) : 0}%"></i></div>` : "") +
+            (plan.length ? `<h3>Today's plan</h3>${taskHtml}` : `<p>Add your exam dates below and I will build a small plan for every day.</p>`) +
+            `<h3>My exams</h3>${examRows || `<p class="lh-sub">No exam dates yet.</p>`}` +
+            `<div class="lh-box"><label class="mc-st-label">Subject<select class="mc-st-select" id="lhESub">${subjects.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("")}</select></label>` +
+            `<label class="mc-st-label">Paper (optional, for example P1)<input class="mc-st-select" id="lhEPaper" type="text" maxlength="20"></label>` +
+            `<label class="mc-st-label">Exam date<input class="mc-st-select" id="lhEDate" type="date" min="${today}"></label>` +
+            `<button type="button" class="mc-st-btn" data-lh="addexam">Add exam</button><div id="lhEMsg" role="status"></div></div>` +
+            (("Notification" in window && Notification.permission === "default")
+                ? `<button type="button" class="mc-st-btn" data-lh="notify">Remind me on this device</button>` : "") +
+            (await mcLh.uid() ? "" : `<p class="lh-sub">You are not logged in, so your plan is saved on this device only. Log in to keep it everywhere.</p>`);
+
+        /* buttons that change data are handled here so the tab can redraw itself */
+        body.onclick = async e => {
+            const b = e.target.closest("[data-lh]");
+            if (!b) return;
+            const act = b.dataset.lh;
+            try {
+                if (act === "task") { await mcLh.setDone(today, b.dataset.key, b.checked); mcLhPlanTab(body, preset, alive); e.stopPropagation(); }
+                else if (act === "delexam") { await mcLh.delExam(b.dataset.id); mcLhPlanTab(body, preset, alive); e.stopPropagation(); }
+                else if (act === "addexam") {
+                    const date = body.querySelector("#lhEDate").value, msg = body.querySelector("#lhEMsg");
+                    if (!date) { msg.innerHTML = `<p class="lh-err">Pick the exam date.</p>`; return; }
+                    await mcLh.addExam(body.querySelector("#lhESub").value, body.querySelector("#lhEPaper").value.trim(), date);
+                    e.stopPropagation();
+                    mcLhPlanTab(body, preset, alive);
+                } else if (act === "notify") {
+                    e.stopPropagation();
+                    const p = await Notification.requestPermission();
+                    b.outerHTML = `<p class="lh-sub">${p === "granted" ? "Done. You will get a reminder when you open Mastercommerce." : "Notifications are blocked in this browser."}</p>`;
+                }
+            } catch (err) {
+                const msg = body.querySelector("#lhEMsg");
+                (msg || body).insertAdjacentHTML("beforeend", `<p class="lh-err">${escapeHtml(mcLhFriendly(err))}</p>`);
+            }
+        };
+    }
+
+    /* ---------- reminder: once a day, when an exam is near ---------- */
+
+    let mcLhRemindBusy = false;
+    async function mcLhReminder() {
+        if (mcLhRemindBusy) return;
+        mcLhRemindBusy = true;
+        try {
+            const today = mcLhToday();
+            if (localStorage.getItem("mcLhRemind") === today) return;
+            const next = (await mcLh.exams()).filter(e => e.exam_date >= today).sort((a, b) => a.exam_date.localeCompare(b.exam_date))[0];
+            if (!next) return;
+            const days = mcLhDaysBetween(today, next.exam_date);
+            if (days > 60) return;
+            localStorage.setItem("mcLhRemind", today);
+            const when = days === 0 ? "today" : days === 1 ? "tomorrow" : "in " + days + " days";
+            const name = next.subject + (next.paper ? " " + next.paper : "");
+            mcSay(`<p>📅 <strong>${escapeHtml(name)}</strong> is ${when}.</p><p>Your plan for today is ready.</p>` +
+                `<button type="button" class="mc-st-btn" data-lh="plan">Open my study plan</button>`);
+            if ("Notification" in window && Notification.permission === "granted") {
+                try { new Notification("Mastercommerce", { body: name + " is " + when + ". Your plan for today is ready.", icon: "icon-192.png" }); } catch (e) { /* ignore */ }
+            }
+        } catch (e) { /* silent */ } finally { mcLhRemindBusy = false; }
+    }
+    setTimeout(mcLhReminder, 3500);
+    try { const sb = mcLhSb(); if (sb) sb.auth.onAuthStateChange(ev => { if (ev === "SIGNED_IN" || ev === "INITIAL_SESSION") setTimeout(mcLhReminder, 800); }); } catch (e) { /* ignore */ }
+
+    /* buttons inside chat messages (reminder, typed requests) */
+    chatArea.addEventListener("click", e => {
+        const b = e.target.closest("[data-lh]");
+        if (b && !b.closest("#mcHub")) mcLhAct(b, null);
+    });
+
+    /* typed commands: "study plan", "mark my answer", "weak topics", "search papers for WACC" */
+    function mcLhIntent(text) {
+        const t = String(text || "").trim().toLowerCase().replace(/[.!?]+$/, "");
+        let m;
+        if (/^(?:open |show |see )?(?:my )?study ?plan$/.test(t)) return { tab: "plan" };
+        if (/^(?:open |show |see )?(?:my )?(?:weak|weakest) (?:topics?|areas?|spots?)$/.test(t)) return { tab: "weak" };
+        if (/^(?:please )?mark (?:my )?(?:answer|answers|work)$/.test(t)) return { tab: "mark" };
+        if ((m = t.match(/^(?:search|find|look for) (?:inside |in )?(?:the )?(?:past )?papers?(?: for| on| about)?\s*(.*)$/)) || (m = t.match(/^find (?:me )?questions? (?:on|about) (.+)$/))) return { tab: "search", q: (m[1] || "").trim() };
+        return null;
+    }
+
+    /* a question about one paper: "explain question 2.3 economics p1 nov 2024" */
+    const MC_LH_ASK_WORDS = new Set("explain solve answer help show how do work out step steps by is the solution to on number with this that".split(" "));
+
+    async function mcLhAskPaper(paperId, question, row) {
+        try {
+            const r = await mcLhCall("paper-ask", { paper_id: paperId, question });
+            mcShowAnswer(row, mcRenderMarkdown(r.answer));
+        } catch (e) {
+            mcShowAnswer(row, `<p>${escapeHtml(mcLhFriendly(e))}</p>`);
+        }
+    }
+
+    chatArea.addEventListener("click", e => {
+        const b = e.target.closest('[data-mcpp="ask"]');
+        if (!b) return;
+        mcLhAskPaper(b.dataset.id, b.dataset.q, addThinkingMessage());
+    });
+
+    /* ---------- OWNER: learning dashboard (/admin2) ---------- */
+
+    async function mcLhAdminPost(path, body) {
+        const sess = await mcLhSession();
+        if (!sess) throw new Error("Please log in.");
+        const res = await fetch(MC_LH_BACKEND + path, {
+            method: "POST",
+            headers: { Authorization: "Bearer " + sess.access_token, "Content-Type": "application/json" },
+            body: JSON.stringify(Object.assign({ p_code: mcApiCode() }, body))
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || "Owner access required.");
+        return data;
+    }
+
+    function mcLearningDashboard() {
+        try { mcApiCode(); } catch (e) { alert("Type /admin2 and unlock first."); return; }
+        const old = document.getElementById("mcLearnPanel");
+        if (old) old.remove();
+        const overlay = document.createElement("div");
+        overlay.id = "mcLearnPanel";
+        overlay.className = "mcu-overlay";
+        overlay.innerHTML = `<section class="mcu-card" role="dialog" aria-label="Learning dashboard"><div class="mcu-head"><h2>Learning</h2>` +
+            `<select id="mclDays" aria-label="Period"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option></select>` +
+            `<button type="button" class="mcu-close" aria-label="Close">✕</button></div><div id="mclBody"><p class="mcu-empty">Loading…</p></div></section>`;
+        document.body.appendChild(overlay);
+        overlay.querySelector(".mcu-close").onclick = () => overlay.remove();
+        overlay.addEventListener("click", e => { if (e.target === overlay) overlay.remove(); });
+        const body = overlay.querySelector("#mclBody"), daysSel = overlay.querySelector("#mclDays");
+        const num = n => Number(n || 0).toLocaleString("en-ZA");
+        let indexing = false;
+
+        const draw = d => {
+            const L = d.learners || {}, F = d.features || {}, M = d.marking || {}, I = d.index || {};
+            const maxDay = Math.max(1, ...(d.daily || []).map(x => x.n));
+            const bars = (d.daily || []).map(x => `<span class="mcu-bar" title="${escapeHtml(String(x.day))}: ${x.n}"><i style="height:${Math.max(6, Math.round(x.n / maxDay * 100))}%"></i></span>`).join("");
+            const topMax = Math.max(1, ...(d.top_subjects || []).map(x => x.n));
+            const top = (d.top_subjects || []).map(x => `<div class="mcu-row"><span>${escapeHtml(x.subject)}</span><span class="mcu-meter"><i style="width:${Math.round(x.n / topMax * 100)}%"></i></span><b>${num(x.n)}</b></div>`).join("");
+            const nf = (d.not_found || []).map(x => `<li><span>${escapeHtml(x.q)}${x.subject ? `<small> · ${escapeHtml(x.subject)}</small>` : ""}</span><b>${num(x.n)}</b></li>`).join("");
+            const wk = (d.weak_topics || []).map(x => `<li><span>${escapeHtml(x.topic)}<small> · ${escapeHtml(x.subject)} · ${x.n} tries</small></span><b>${x.pct}%</b></li>`).join("");
+            const covered = (I.done || 0) + (I.no_text || 0) + (I.error || 0);
+            body.innerHTML =
+                `<div class="mcu-tiles">` +
+                `<div class="mcu-tile"><b>${num(L.signed_up)}</b><span>Signed up</span></div>` +
+                `<div class="mcu-tile"><b>${num(L.active)}</b><span>Active learners</span></div>` +
+                `<div class="mcu-tile"><b>${num(L.with_exam_dates)}</b><span>Have exam dates</span></div>` +
+                `<div class="mcu-tile"><b>${num(M.marked)}</b><span>Answers marked</span></div>` +
+                `<div class="mcu-tile"><b>${M.avg_pct == null ? "-" : M.avg_pct + "%"}</b><span>Average mark</span></div>` +
+                `<div class="mcu-tile"><b>${num(M.quiz)}</b><span>Quiz answers</span></div>` +
+                `</div>` +
+                `<p class="mcu-note">Typed requests ${num(F.typed)} · Searches ${num(F.search)} · Marking ${num(F.mark)} · Ask about a paper ${num(F.ask)}</p>` +
+                `<h3>Activity per day</h3>${bars ? `<div class="mcu-bars">${bars}</div>` : `<p class="mcu-empty">Nothing yet.</p>`}` +
+                `<h3>Most requested subjects</h3>${top || `<p class="mcu-empty">Nothing yet.</p>`}` +
+                `<h3>Asked for but not found (add these next)</h3>${nf ? `<ol class="mcu-list">${nf}</ol>` : `<p class="mcu-empty">Nothing missing. Good.</p>`}` +
+                `<h3>Weakest topics across learners</h3>${wk ? `<ol class="mcu-list">${wk}</ol>` : `<p class="mcu-empty">Needs a few marked answers first.</p>`}` +
+                `<h3>Search inside papers</h3>` +
+                `<p class="mcu-note">${num(I.done)} of ${num(I.total)} papers readable · ${num(I.waiting)} waiting · ${num(I.no_text)} scanned images (no text) · ${num(I.error)} failed</p>` +
+                `<div class="mcu-meter" style="display:block"><i style="width:${I.total ? Math.round(covered / I.total * 100) : 0}%"></i></div>` +
+                `<button type="button" class="mc-st-btn" id="mclIndex"${I.waiting ? "" : " disabled"}>${I.waiting ? "Prepare " + num(I.waiting) + " papers for search" : "All papers are prepared"}</button>` +
+                `<p class="mcu-note" id="mclIndexMsg"></p>`;
+            const btn = body.querySelector("#mclIndex");
+            if (btn) btn.onclick = async () => {
+                if (indexing) return;
+                indexing = true; btn.disabled = true;
+                const msg = body.querySelector("#mclIndexMsg");
+                try {
+                    for (let guard = 0; guard < 2000 && document.body.contains(overlay); guard++) {
+                        const r = await mcLhAdminPost("paper-index", { limit: 3 });
+                        const s = r.status || {};
+                        msg.textContent = "Prepared " + num(s.done) + " · waiting " + num(s.waiting) + " · failed " + num(s.error) + ". Keep this window open.";
+                        if (!s.waiting || !r.processed) break;
+                    }
+                } catch (e) { msg.textContent = "Stopped: " + e.message; }
+                indexing = false;
+                if (document.body.contains(overlay)) load();
+            };
+        };
+        const load = () => {
+            mcLhAdminPost("learning-admin", { action: "stats", days: Number(daysSel.value) })
+                .then(r => draw(r.data || {}))
+                .catch(e => { body.innerHTML = `<p class="mcu-empty">${escapeHtml(mcLhFriendly(e))}</p>`; });
+        };
+        daysSel.onchange = load;
+        load();
+    }
 
     /* ---------- ADMIN panel (opened only by the secret code) ---------- */
 
@@ -15011,7 +15730,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     document.addEventListener("keydown", e => {
         if (e.key !== "Escape") return;
-        for (const id of ["mcQpViewer", "mcQpList", "mcQpAdmin"]) {
+        for (const id of ["mcQpViewer", "mcHub", "mcQpList", "mcQpAdmin"]) {
             if (document.getElementById(id)) { qpCloseOverlay(id); break; }
         }
     });
