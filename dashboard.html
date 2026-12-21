@@ -2,31 +2,28 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="robots" content="noindex,nofollow">
 <title>Mastercommerce Dashboard</title><link rel="icon" href="favicon-48.png">
 <style>
-:root{--bg:#050506;--line:#26262b;--text:#f2f2f2;--mute:#8a8a93;--red:#ff2b3d;color-scheme:dark}
-*{box-sizing:border-box}html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}body{margin:0;font:15px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--text)}
-header{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line);font-weight:700}header img{width:30px;height:30px}
-nav{display:flex;gap:6px;overflow-x:auto;padding:10px 18px;border-bottom:1px solid var(--line)}
-main{max-width:860px;margin:auto;padding:18px}h2{font-size:20px;margin:8px 0 14px}
-button{font:inherit;border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:999px;padding:8px 14px;cursor:pointer;white-space:nowrap}
-button.on,button.main{background:var(--red);color:#fff;border-color:var(--red);box-shadow:0 0 18px #ff2b3d80}
-input,textarea{font:inherit;font-size:16px;width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:12px;margin:4px 0 12px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
-.card{border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px;overflow-wrap:anywhere}
-.card b.num{display:block;font-size:24px}.card small{color:var(--mute)}.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-#msg{color:var(--mute);min-height:22px}[hidden]{display:none!important}
-body{background:var(--bg) linear-gradient(#ffffff08 1px,transparent 1px) 0 0/100% 28px;min-height:100vh}
-body::after{content:"";position:fixed;left:0;right:0;top:-120px;height:120px;background:linear-gradient(transparent,#ff2b3d14,transparent);animation:scan 6s linear infinite;pointer-events:none}
-@keyframes scan{to{transform:translateY(calc(100vh + 240px))}}@keyframes pulse{50%{opacity:.25}}
-header{text-transform:uppercase;letter-spacing:2px;font-size:13px}header img{filter:invert(1) drop-shadow(0 0 6px #ff2b3d)}
-#live{margin-left:auto;text-align:right;font:12px/1.4 ui-monospace,monospace;color:var(--mute)}#live i{color:var(--red);font-style:normal;animation:pulse 1.4s infinite}
-h2,.num,small{font-family:ui-monospace,SFMono-Regular,monospace}h2{text-transform:uppercase;letter-spacing:3px;font-size:15px}
-.card{background:#0d0d10e6;border-left:3px solid var(--red);border-radius:6px}.card b.num{font-size:30px;text-shadow:0 0 14px #ff2b3d}
-.feed{font:12px/2 ui-monospace,monospace;border:1px solid var(--line);border-radius:6px;padding:10px 12px;background:#000}
-.feed div{animation:in .5s both}.feed .bad{color:var(--red)}@keyframes in{from{opacity:0;transform:translateX(-14px)}}
-input,textarea{background:#0d0d10;color:var(--text)}
-@media(prefers-reduced-motion:reduce){*,body::after{animation:none!important}}
+:root{--bg:#0a0b0d;--card:#111316;--line:#25282d;--text:#f3f4f6;--mute:#8d939d;--up:#35d07f;--down:#f87171}
+:root[data-theme=light]{--bg:#f6f6f7;--card:#fff;--line:#e4e5e8;--text:#111;--mute:#666c75;--up:#0f8a4d;--down:#c62f2f}
+*{box-sizing:border-box}html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 Inter,-apple-system,"Segoe UI",sans-serif}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+header{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line);font-weight:700;font-size:17px}
+header img{width:28px;height:28px}:root:not([data-theme=light]) header img{filter:invert(1)}
+#live{margin-left:auto;font-size:12px;font-weight:500;color:var(--mute);font-variant-numeric:tabular-nums}
+nav{display:flex;gap:4px;overflow-x:auto;padding:8px 14px;border-bottom:1px solid var(--line)}
+button,select{display:inline-flex;align-items:center;gap:7px;font:inherit;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 12px;white-space:nowrap;cursor:pointer}
+nav button{border-color:transparent;background:none;color:var(--mute)}nav button.on{background:var(--card);border-color:var(--line);color:var(--text)}
+button.main{background:var(--text);color:var(--bg)}
+main{max-width:1180px;margin:auto;padding:18px}h1{font-size:22px;margin:0}h2{font-size:15px;margin:18px 0 10px}
+input,textarea{font:inherit;font-size:16px;width:100%;padding:11px;margin:4px 0 12px;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:10px;overflow-wrap:anywhere}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin:14px 0}.grid .card{margin:0}
+.head{display:flex;gap:8px;align-items:center;color:var(--mute)}.num{display:block;font-size:26px;font-weight:700;margin-top:8px;font-variant-numeric:tabular-nums}
+.spark{width:100%;height:34px;stroke:var(--up)}.spark.bad{stroke:var(--down)}
+.event{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.event.bad{color:var(--down)}.event small{margin-left:auto;color:var(--mute);white-space:nowrap}
+.card small{color:var(--mute)}.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}a{color:var(--text)}#msg{color:var(--mute);min-height:20px}[hidden]{display:none!important}
 </style></head><body>
-<header><img src="icon.PNG" alt="">Mastercommerce Control<div id="live"><i>●</i> LIVE<br><span id="clock"></span></div></header>
+<header><img src="icon.PNG" alt="">Mastercommerce<div id="live"><span id="clock"></span></div></header>
 <nav id="nav" hidden></nav>
 <main><p id="msg" role="status"></p>
 <div id="login"><h2>Owner sign in</h2><input id="email" type="email" placeholder="Email" autocomplete="username"><input id="pass" type="password" placeholder="Password" autocomplete="current-password"><button class="main" id="go">Sign in</button></div>
@@ -51,17 +48,27 @@ for(const [k,v] of Object.entries(r)){if(k==="phone")continue;const line=el("div
 if(/^\+\d+$/.test(r.number)){const a=el("a","Open WhatsApp chat");a.href="https://wa.me/"+r.number.slice(1);c.append(a)}
 if(actions){const row=el("div",null,"row");row.append(...actions(r));c.append(row)}view(c)}}
 function numbers(o){const g=el("div",null,"grid");for(const [k,v] of Object.entries(o)){const c=el("div",null,"card");const b=el("b",v,"num");c.append(el("small",k),b);g.append(c);
-const m=String(v).match(/^(R?)([\d.]+)$/);if(m){const end=Number(m[2]),t0=performance.now();const step=t=>{const p=Math.min(1,(t-t0)/900);b.textContent=m[1]+(p<1?Math.floor(end*p):end);if(p<1)requestAnimationFrame(step)};requestAnimationFrame(step)}}view(g)}
+}view(g)}
 function form(title,values,save){view(el("h2",title));const inputs={};for(const k in values){const money=k.endsWith("_zar"),i=el("input");i.type="number";i.value=money?values[k]/100:values[k];
 view(el("label",money?k.replace("_price_zar"," price (R)"):k.replace(/_/g," ")),i);inputs[k]=[i,money]}
 view(btn("Save "+title,async()=>{const out={};for(const k in inputs){const [i,m]=inputs[k];out[k]=Math.round(Number(i.value)*(m?100:1))}await save(out);say("Saved.")},"main"))}
 const act=(label,fn,warn)=>btn(label,async()=>{if(warn&&!confirm(warn))return;await fn();await show(current);say("Done.")});
 const pages={
-async Home(){const s=await owner("stats"),a=await admin("stats");numbers({"Website Premium":s.web_active,"WhatsApp Premium":s.wa_active,"Income this month":"R"+(s.web_month+s.wa_month),"Income all time":"R"+(s.web_total+s.wa_total),"Requests today":s.requests_today,"Users":a.users,"Open bugs":a.openBugs,"Failed requests":a.failedRequests});
-const [w,e]=await Promise.all([owner("wa_learners"),admin("errors")]);
-const events=[...w.map(r=>({at:r.updated_at,t:"WhatsApp learner active  "+r.number})),...e.map(r=>({at:r.at,t:"FAILED "+(r.source||"")+"  "+(r.err||""),bad:true}))].sort((x,y)=>Date.parse(y.at)-Date.parse(x.at)).slice(0,14);
-const feed=el("div",null,"feed");events.forEach((x,i)=>{const d=el("div","› "+nice(x.at)+"  "+x.t,x.bad?"bad":"");d.style.animationDelay=i*90+"ms";feed.append(d)});
-view(el("h2","Latest activity"),feed)},
+async Home(){const [s,d,a,e,log]=await Promise.all([owner("stats"),owner("series"),admin("stats"),admin("errors"),admin("activity")]);
+const R=n=>"R"+Number(n).toLocaleString("en-ZA"),grid=el("div",null,"grid");
+const card=(ic,label,val,series,bad,note)=>{const c=el("div",null,"card"),h=el("div",null,"head");h.append(icon(ic),el("span",label));c.append(h,el("b",val,"num"));if(note)c.append(el("small",note));if(series)c.append(spark(series,bad));grid.append(c)};
+const vs=x=>"Today "+x[13]+", yesterday "+x[12];
+card("Premium","Website Premium",s.web_active);card("WhatsApp","WhatsApp Premium",s.wa_active);
+card("Prices","Income this month",R(s.web_month+s.wa_month),d.income,false,"Chart: last 14 days");card("Reports","Income all time",R(s.web_total+s.wa_total));
+card("Activity","Requests today",s.requests_today,d.requests,false,vs(d.requests));card("Users","Users",a.users);
+card("Bugs","Open bugs",a.openBugs);card("Errors","Failed requests",a.failedRequests,d.failed,true,vs(d.failed));
+const rate=el("div",null,"card");rate.append(el("div","Requests in the last 30 minutes: "+d.minutes.reduce((x,y)=>x+y,0),"head"),spark(d.minutes));
+const events=[...d.learners.map(x=>["WhatsApp",x.at,"Learner active · "+x.number]),...d.payments.map(x=>["Prices",x.at,x.source+" payment · "+R(x.rand)]),...e.slice(0,10).map(x=>["Errors",x.at,"Failed request · "+(x.source||"")+" "+(x.err||"")]),...log.slice(0,10).map(x=>["Users",x.created_at,"Admin · "+x.action])].sort((x,y)=>Date.parse(y[1])-Date.parse(x[1]));
+const feed=el("div",null,"card"),list_=el("div"),pick=el("select");
+for(const [v,t] of [["","All activity"],["WhatsApp","WhatsApp"],["Prices","Payments"],["Errors","Errors"],["Users","Admin"]]){const o=el("option",t);o.value=v;pick.append(o)}
+const draw=()=>list_.replaceChildren(...events.filter(x=>!pick.value||x[0]===pick.value).slice(0,15).map(([k,at,t])=>{const r=el("div",null,"event"+(k==="Errors"?" bad":""));r.append(icon(k),el("span",t),el("small",nice(at)));return r}));
+pick.onchange=draw;draw();feed.append(el("h2","Latest activity"),pick,list_);
+view(el("h1","Operations Dashboard"),el("small","Data loaded "+new Date().toLocaleTimeString("en-ZA")),grid,rate,feed)},
 async Prices(){const w=await owner("get"),a=await owner("wa_get");form("Website",w,v=>owner("update",v));form("WhatsApp",a,v=>owner("wa_update",v))},
 async "WhatsApp"(){const subs=await owner("wa_subs"),all=await owner("wa_learners");
 const grant=phone=>act("Give Premium",async()=>{const d=prompt("Days of Premium from today (replaces any current end date)","30");if(d)await owner("wa_grant",{phone,days:Number(d)})});
@@ -79,12 +86,20 @@ async Activity(){list(await admin("activity"))},
 async Bot(){const p=await owner("bot_get");if(!p)return say("No personality row found.");const t=el("textarea"),on=el("input");t.rows=10;t.value=p.personality||"";on.type="checkbox";on.checked=p.enabled;on.style.width="auto";
 const l=el("label");l.append(on," Personality switched on");view(el("h2","Bot personality"),t,l,el("br"),btn("Save",async()=>{await owner("bot_update",{personality:t.value,enabled:on.checked});say("Saved.")},"main"))}
 };
+const P={Home:"M3 11l9-8 9 8M5 10v10h14V10",Prices:"M3 12V3h9l9 9-9 9zM7.5 7.5h.01",WhatsApp:"M21 12a9 9 0 0 1-13 8l-5 1 1.5-4.5A9 9 0 1 1 21 12z",Users:"M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 7M22 21a7 7 0 0 0-4-6",Reports:"M5 21V10M12 21V3M19 21v-7",Bugs:"M8 8a4 4 0 0 1 8 0v7a4 4 0 0 1-8 0zM3 9l5 2M21 9l-5 2M3 19l5-3M21 19l-5-3",Errors:"M12 3L2 20h20zM12 10v4M12 17h.01",Questions:"M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2M12 17h.01",Activity:"M3 12h4l3-8 4 16 3-8h4",Bot:"M5 8h14v12H5zM12 8V4M9 13h.01M15 13h.01",Premium:"M3 8l4 4 5-7 5 7 4-4-2 11H5z",Theme:"M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z",Out:"M10 4H4v16h6M15 8l5 4-5 4M20 12H9"};
+function svg(tag,attrs){const n=document.createElementNS("http://www.w3.org/2000/svg",tag);for(const k in attrs)n.setAttribute(k,attrs[k]);return n}
+function icon(name){const s=svg("svg",{viewBox:"0 0 24 24","aria-hidden":"true"});s.append(svg("path",{d:P[name]}));return s}
+function spark(v,bad){const max=Math.max(...v,1),s=svg("svg",{viewBox:"0 0 100 34",preserveAspectRatio:"none",class:"spark"+(bad?" bad":"")});s.append(svg("polyline",{points:v.map((n,i)=>i*100/(v.length-1)+","+(32-n/max*29)).join(" "),"vector-effect":"non-scaling-stroke"}));return s}
+const theme=t=>{document.documentElement.dataset.theme=t;try{localStorage.setItem("mcDashTheme",t)}catch(e){}};
+try{theme(localStorage.getItem("mcDashTheme")||"dark")}catch(e){theme("dark")}
 let current="Home",turn=0;
 async function show(name){current=name;const mine=++turn;$("view").replaceChildren();say("Loading…");
 for(const b of $("nav").children)b.classList.toggle("on",b.textContent===name);
 try{await pages[name]();if(mine===turn&&$("msg").textContent==="Loading…")say("")}catch(e){say(e.message)}}
 for(const n in pages){const b=el("button",n);b.onclick=()=>show(n);$("nav").append(b)}
-const out=el("button","Sign out");out.onclick=async()=>{await sb.auth.signOut();location.reload()};$("nav").append(out);
+for(const b of $("nav").children)b.prepend(icon(b.textContent));
+const mode=el("button");mode.append(icon("Theme"));mode.title="Dark or light mode";mode.setAttribute("aria-label",mode.title);mode.onclick=()=>theme(document.documentElement.dataset.theme==="light"?"dark":"light");$("live").after(mode);
+const out=el("button","Sign out");out.prepend(icon("Out"));out.onclick=async()=>{await sb.auth.signOut();location.reload()};$("nav").append(out);
 $("go").onclick=async()=>{say("Signing in…");
 if($("email").value){const {error}=await sb.auth.signInWithPassword({email:$("email").value,password:$("pass").value});if(error)return say(error.message)}
 try{await owner("wa_get")}catch(e){return say(e.message)}
