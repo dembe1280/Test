@@ -6156,6 +6156,10 @@ document.addEventListener("DOMContentLoaded", () => {
             .replace(/π/g, "(Math.PI)")
             .replace(/\be\b/g, "(Math.E)");
 
+        /* Only numbers, operators, brackets and the calculator's own functions may reach new Function() */
+        const probe = jsExpr.replace(/\b(sin|cos|tan|asin|acos|atan|log|ln|sqrt|fact)\b/g, "").replace(/Math\.(PI|E)\b/g, "");
+        if (!/^[\d\s+\-*\/().,eE%]*$/.test(probe)) return null;
+
         try {
             const fn = new Function(
                 "sin", "cos", "tan", "asin", "acos", "atan", "log", "ln", "sqrt", "fact",
