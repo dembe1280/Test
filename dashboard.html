@@ -83,15 +83,43 @@ async Bugs(){list(await admin("bugs"),r=>[act(r.done?"Reopen":"Resolve",()=>admi
 async Errors(){list(await admin("errors"))},
 async Questions(){list(await admin("questions"))},
 async Activity(){list(await admin("activity"))},
+async Papers(){const search=el("input"),out=el("div");search.placeholder="Search, e.g. economics 2025";search.type="search";
+const load=async()=>{const {rows,count}=await owner("papers",{q:search.value});const total=el("p","Showing "+rows.length+" of "+count+" papers");
+out.replaceChildren(total,...rows.map(p=>{const c=el("div",null,"card"),row=el("div",null,"row");
+c.append(el("b",p.title||"Untitled"),el("div",[p.subject,p.grade,p.year,p.session,p.paper_no,p.type,p.language].filter(Boolean).join(" · ")));
+row.append(btn("Edit",async()=>{const field=(prompt("Which to change? title, subject, grade, year, session, paper_no or language","title")||"").trim();if(!field)return;const value=prompt("New "+field,p[field]||"");if(value===null)return;await owner("paper_update",{id:p.id,field,value});await load()}),
+btn("Delete",async()=>{if(!confirm("Permanently delete “"+p.title+"”? This cannot be undone."))return;await owner("paper_delete",{id:p.id});await load()}));c.append(row);return c}))};
+search.onkeydown=e=>{if(e.key==="Enter")btnSearch.click()};const btnSearch=btn("Search",load,"main");view(uploader(load),el("h2","Past papers"),search,btnSearch,out);await load()},
 async Bot(){const p=await owner("bot_get");if(!p)return say("No personality row found.");const t=el("textarea"),on=el("input");t.rows=10;t.value=p.personality||"";on.type="checkbox";on.checked=p.enabled;on.style.width="auto";
 const l=el("label");l.append(on," Personality switched on");view(el("h2","Bot personality"),t,l,el("br"),btn("Save",async()=>{await owner("bot_update",{personality:t.value,enabled:on.checked});say("Saved.")},"main"))}
 };
-const P={Home:"M3 11l9-8 9 8M5 10v10h14V10",Prices:"M3 12V3h9l9 9-9 9zM7.5 7.5h.01",WhatsApp:"M21 12a9 9 0 0 1-13 8l-5 1 1.5-4.5A9 9 0 1 1 21 12z",Users:"M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 7M22 21a7 7 0 0 0-4-6",Reports:"M5 21V10M12 21V3M19 21v-7",Bugs:"M8 8a4 4 0 0 1 8 0v7a4 4 0 0 1-8 0zM3 9l5 2M21 9l-5 2M3 19l5-3M21 19l-5-3",Errors:"M12 3L2 20h20zM12 10v4M12 17h.01",Questions:"M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2M12 17h.01",Activity:"M3 12h4l3-8 4 16 3-8h4",Bot:"M5 8h14v12H5zM12 8V4M9 13h.01M15 13h.01",Premium:"M3 8l4 4 5-7 5 7 4-4-2 11H5z",Theme:"M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z",Out:"M10 4H4v16h6M15 8l5 4-5 4M20 12H9"};
+const P={Home:"M3 11l9-8 9 8M5 10v10h14V10",Prices:"M3 12V3h9l9 9-9 9zM7.5 7.5h.01",WhatsApp:"M21 12a9 9 0 0 1-13 8l-5 1 1.5-4.5A9 9 0 1 1 21 12z",Users:"M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 7M22 21a7 7 0 0 0-4-6",Reports:"M5 21V10M12 21V3M19 21v-7",Bugs:"M8 8a4 4 0 0 1 8 0v7a4 4 0 0 1-8 0zM3 9l5 2M21 9l-5 2M3 19l5-3M21 19l-5-3",Errors:"M12 3L2 20h20zM12 10v4M12 17h.01",Questions:"M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2M12 17h.01",Activity:"M3 12h4l3-8 4 16 3-8h4",Papers:"M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8",Bot:"M5 8h14v12H5zM12 8V4M9 13h.01M15 13h.01",Premium:"M3 8l4 4 5-7 5 7 4-4-2 11H5z",Theme:"M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z",Out:"M10 4H4v16h6M15 8l5 4-5 4M20 12H9"};
 function svg(tag,attrs){const n=document.createElementNS("http://www.w3.org/2000/svg",tag);for(const k in attrs)n.setAttribute(k,attrs[k]);return n}
 function icon(name){const s=svg("svg",{viewBox:"0 0 24 24","aria-hidden":"true"});s.append(svg("path",{d:P[name]}));return s}
 function spark(v,bad){const max=Math.max(...v,1),s=svg("svg",{viewBox:"0 0 100 34",preserveAspectRatio:"none",class:"spark"+(bad?" bad":"")});s.append(svg("polyline",{points:v.map((n,i)=>i*100/(v.length-1)+","+(32-n/max*29)).join(" "),"vector-effect":"non-scaling-stroke"}));return s}
 const theme=t=>{document.documentElement.dataset.theme=t;try{localStorage.setItem("mcDashTheme",t)}catch(e){}};
 try{theme(localStorage.getItem("mcDashTheme")||"dark")}catch(e){theme("dark")}
+// Upload uses the same database functions as the website's /admin paper upload.
+let paperCode="";
+async function rpc(name,args){const {data,error}=await sb.rpc(name,args);if(error)throw Error(error.message);return data}
+const toB64=blob=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(",")[1]||"");r.onerror=()=>no(Error("Could not read the file"));r.readAsDataURL(blob)});
+function uploader(done){const box=el("div",null,"card");
+const field=(label,node)=>{box.append(el("label",label),node);return node};
+const input=ph=>{const i=el("input");i.placeholder=ph;return i};
+const select=list=>{const n=el("select");for(const v of list)n.append(el("option",v));n.style.cssText="display:block;width:100%;margin:4px 0 12px";return n};
+box.append(el("h2","Upload papers"));
+const files=field("Files (PDF, image or text, up to 25 MB each)",input(""));files.type="file";files.multiple=true;files.accept=".pdf,.txt,image/*";
+const subject=field("Subject",input("e.g. Economics")),type=field("Type",select(["Question paper","Memorandum"])),grade=field("Grade",select(["Grade 12","Grade 11","Grade 10","Grade 9","Grade 8","Other"])),year=field("Year",input("2025")),title=field("Title (optional)",input("Uses the file name if empty"));
+box.append(btn("Upload",async()=>{const chosen=[...files.files];if(!chosen.length||!subject.value.trim())throw Error("Choose a file and enter the subject.");
+if(!paperCode)paperCode=prompt("Paper upload passphrase (the one you use for /admin)")||"";if(!paperCode)return;
+let n=0;for(const f of chosen){n++;if(f.size>25*1024*1024)throw Error(f.name+" is bigger than 25 MB.");
+const data=await f.arrayBuffer(),size=700*1024,total=Math.max(1,Math.ceil(data.byteLength/size)),base=f.name.replace(/\.[^.]+$/,""),t=title.value.trim();
+const id=Date.now().toString(36)+Math.random().toString(36).slice(2,8),key={p_code:paperCode,p_id:id};
+try{await rpc("paper_add",{...key,p_title:t?(chosen.length>1?t+" - "+base:t):base,p_subject:subject.value.trim(),p_type:type.value,p_grade:grade.value,p_year:year.value.trim(),p_name:f.name,p_mime:f.type||"application/pdf",p_size:f.size,p_added:Date.now()});
+for(let i=0;i<total;i++){say("Uploading "+n+" of "+chosen.length+": "+Math.round(i/total*100)+"%");await rpc("paper_chunk",{...key,p_idx:i,p_data:await toB64(new Blob([data.slice(i*size,(i+1)*size)]))})}
+await rpc("paper_finish",{...key,p_chunks:total})}
+catch(e){try{await rpc("paper_delete",key)}catch(x){}if(/code/i.test(e.message))paperCode="";throw e}}
+files.value="";await done();say("Uploaded "+n+".")},"main"));return box}
 let current="Home",turn=0;
 async function show(name){current=name;const mine=++turn;$("view").replaceChildren();say("Loading…");
 for(const b of $("nav").children)b.classList.toggle("on",b.textContent===name);
