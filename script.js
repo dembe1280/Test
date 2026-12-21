@@ -4462,85 +4462,20 @@ document.addEventListener("DOMContentLoaded", () => {
       overlay.id = "mcApiSettings";
       overlay.style.cssText = "position:fixed;inset:0;z-index:10000;background:#0008;display:flex;align-items:center;justify-content:center;padding:16px";
       const field = "box-sizing:border-box;width:100%;padding:11px;margin:7px 0 14px";
-      overlay.innerHTML = `<section style="background:var(--bg-primary,#fff);color:var(--text-primary,#222);border-radius:16px;padding:20px;width:min(460px,96vw);max-height:90vh;overflow:auto;box-shadow:0 12px 40px #0005"><h2>Owner AI Settings</h2><p style="font-size:13px;line-height:1.5">Saved to shared storage. Every learner uses these settings.</p><label>AI provider</label><select id="mcAIProvider" style="${field}">${Object.keys(MC_AI_PROVIDERS).map(k=>`<option value="${k}">${MC_AI_PROVIDERS[k].name}</option>`).join("")}</select><label id="mcAIKeyLabel">API key</label><input id="mcAIApiKey" type="password" autocomplete="off" placeholder="Paste the API key" style="box-sizing:border-box;width:100%;padding:12px;margin:7px 0 6px"><small id="mcAIKeyHint">Leave blank to keep the saved key.</small><div id="mcAIBaseRow" style="display:none"><label style="display:block;margin-top:14px">API address (must start with https://)</label><input id="mcAIBase" type="url" autocomplete="off" placeholder="https://api.example.com/v1" style="${field}"></div><label style="display:block;margin-top:14px">Model</label><select id="mcAIModel" style="${field}"></select><input id="mcAIModelCustom" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Or type a model name" style="${field};margin-top:-6px"><label>Response language</label><select id="mcAILanguage" style="${field}">${MC_AI_LANGUAGES.map(x=>`<option>${x}</option>`).join("")}</select><label>Teaching mode</label><select id="mcAIMode" style="${field}">${MC_AI_MODES.map(x=>`<option>${x}</option>`).join("")}</select><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button id="mcAISave" style="padding:11px;flex:1">Save for everyone</button><button id="mcAIClose" style="padding:11px">Close</button></div><button id="mcAIUsage" type="button" style="padding:11px;margin-top:10px;width:100%">Usage dashboard</button><button id="mcLearnDash" type="button" style="padding:11px;margin-top:10px;width:100%">Learning dashboard</button><button id="mcPremiumAdmin" type="button" style="padding:11px;margin-top:10px;width:100%">Premium & usage limits</button><button id="mcAIClear" type="button" style="padding:9px;margin-top:10px;width:100%">Remove the saved API key</button><p id="mcAIStatus" role="status" aria-live="polite">Loading settings…</p></section>`;
+      overlay.innerHTML = `<section style="background:var(--bg-primary,#fff);color:var(--text-primary,#222);border-radius:16px;padding:20px;width:min(460px,96vw);max-height:90vh;overflow:auto;box-shadow:0 12px 40px #0005"><h2>Owner Admin</h2><div style="display:flex;justify-content:flex-end"><button id="mcAIClose" style="padding:11px">Close</button></div><button id="mcAIUsage" type="button" style="padding:11px;margin-top:10px;width:100%">Usage dashboard</button><button id="mcLearnDash" type="button" style="padding:11px;margin-top:10px;width:100%">Learning dashboard</button><button id="mcPremiumStats" type="button" style="padding:11px;margin-top:10px;width:100%">Premium numbers</button>
+        <button id="mcPremiumAdmin" type="button" style="padding:11px;margin-top:10px;width:100%">Premium & usage limits</button><p style="white-space:pre-line" id="mcAIStatus" role="status" aria-live="polite"></p></section>`;
       document.body.appendChild(overlay);
       const $ = id => overlay.querySelector(id);
       const status = msg => { $("#mcAIStatus").textContent = msg; };
-      const rpc = async (name, args) => {
-        const res = await qpFetch("rpc/" + name, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(args) }, 15000);
-        return res.json();
-      };
-      const explain = r => r === "locked" ? "Too many wrong attempts. Try again in 15 minutes." : r === "bad_code" ? "The passphrase was rejected. Type /admin2 and unlock again." : "Could not save.";
-      const upgradeHint = e => (e && (e.missing || /function|schema cache|404/i.test(String(e.message)))) ? "Run mc-api-upgrade.sql in Supabase once, then try again." : qpFriendlyError(e);
-      const prov = () => $("#mcAIProvider").value;
-      const savedList = () => (mcAISettings.saved || []);
-
-      /* model choices follow the provider */
-      const fillModels = (selectedModel) => {
-        const info = MC_AI_PROVIDERS[prov()];
-        const sel = $("#mcAIModel");
-        sel.innerHTML = info.models.map(([v, n]) => `<option value="${v}">${n}</option>`).join("");
-        sel.style.display = info.models.length ? "" : "none";
-        const known = info.models.some(([v]) => v === selectedModel);
-        if (known) sel.value = selectedModel;
-        $("#mcAIModelCustom").value = known ? "" : (selectedModel || "");
-        $("#mcAIModelCustom").placeholder = info.models.length ? "Or type a model name" : "Type the model name (from the provider's website)";
-        $("#mcAIBaseRow").style.display = prov() === "custom" ? "" : "none";
-        $("#mcAIKeyLabel").textContent = info.name + " API key";
-        $("#mcAIApiKey").value = "";
-        $("#mcAIKeyHint").textContent = savedList().includes(prov()) ? "A key is saved for " + info.name + ". Leave blank to keep it." : "No key saved for " + info.name + " yet.";
-      };
-
-      mcAIRefresh().then(cfg => {
-        $("#mcAIProvider").value = mcProvider(cfg.provider);
-        $("#mcAIBase").value = cfg.baseUrl || "";
-        fillModels(cfg.model);
-        $("#mcAILanguage").value = cfg.language || "Auto-detect";
-        $("#mcAIMode").value = cfg.mode || "Normal tutoring";
-        status(cfg.configured ? "An API key is saved and shared with all learners (" + MC_AI_PROVIDERS[mcProvider(cfg.provider)].name + ")." : "No API key saved for this provider yet. Learners get the built-in notes until you add one.");
-      }).catch(e => status("Load failed: " + e.message));
-
-      $("#mcAIProvider").onchange = () => {
-        const first = (MC_AI_PROVIDERS[prov()].models[0] || [""])[0];
-        fillModels(prov() === mcAISettings.provider ? mcAISettings.model : first);
-      };
-
-      $("#mcAISave").onclick = async () => {
-        const button = $("#mcAISave");
-        const info = MC_AI_PROVIDERS[prov()];
-        const typedKey = $("#mcAIApiKey").value.trim();
-        const model = ($("#mcAIModelCustom").value.trim() || ($("#mcAIModel").style.display === "none" ? "" : $("#mcAIModel").value)).trim();
-        if (!typedKey && !savedList().includes(prov())) { status("Please enter your " + info.name + " API key."); return; }
-        if (!model) { status("Please choose or type a model name."); return; }
-        if (prov() === "custom" && !/^https:\/\/\S+$/.test($("#mcAIBase").value.trim())) { status("Please enter the API address, starting with https://"); return; }
-        button.disabled = true;
-        status("Saving…");
-        try {
-          const r = await rpc("mc_api_set", { p_code: mcApiCode(), p_api_key: typedKey, p_model: model, p_language: $("#mcAILanguage").value, p_mode: $("#mcAIMode").value, p_provider: prov(), p_base_url: $("#mcAIBase").value.trim() });
-          if (r === "bad_url") throw new Error("The API address must start with https://");
-          if (r !== "ok") throw new Error(explain(r));
-          $("#mcAIApiKey").value = "";
-          await mcAIRefresh();
-          $("#mcAIKeyHint").textContent = "A key is saved for " + info.name + ". Leave blank to keep it.";
-          status("Saved. Every learner now uses " + info.name + ".");
-        } catch (e) { status("Save failed: " + upgradeHint(e)); }
-        finally { button.disabled = false; }
-      };
-
-      $("#mcAIClear").onclick = async () => {
-        const info = MC_AI_PROVIDERS[prov()];
-        if (!confirm("Remove the saved " + info.name + " API key? Learners will get the built-in notes if " + info.name + " is the provider in use.")) return;
-        try {
-          const r = await rpc("mc_api_clear", { p_code: mcApiCode(), p_provider: prov() });
-          if (r !== "ok") throw new Error(explain(r));
-          await mcAIRefresh();
-          $("#mcAIKeyHint").textContent = "No key saved for " + info.name + " yet.";
-          status("The " + info.name + " API key was removed.");
-        } catch (e) { status("Failed: " + upgradeHint(e)); }
-      };
-
       $("#mcAIUsage").onclick = () => mcUsageDashboard();
       $("#mcLearnDash").onclick = () => mcLearningDashboard();
+      $("#mcPremiumStats").onclick = async () => {
+        status("Loading…");
+        try {
+          const d = await window.MC.premium.admin("stats", {}, mcApiCode());
+          status(`Active Premium: website ${d.web_active}, WhatsApp ${d.wa_active}\nIncome this month: website R${d.web_month}, WhatsApp R${d.wa_month}\nIncome all time: website R${d.web_total}, WhatsApp R${d.wa_total}\nRequests today: ${d.requests_today}`);
+        } catch (e) { status("Premium numbers: " + (e.message || "Could not load.")); }
+      };
       $("#mcPremiumAdmin").onclick = async () => {
         const button = $("#mcPremiumAdmin"); button.disabled = true;
         try {
@@ -4569,7 +4504,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const mcOwnerMenuButton = document.createElement("button");
     mcOwnerMenuButton.className = "nav-item";
     mcOwnerMenuButton.type = "button";
-    mcOwnerMenuButton.textContent = "Owner AI Settings";
+    mcOwnerMenuButton.textContent = "Owner Admin";
     mcOwnerMenuButton.hidden = true;
     mcOwnerMenuButton.style.display = "none";
     mcOwnerMenuButton.addEventListener("click", () => { closeSidebarMenu(); mcOwnerSettings(); });
