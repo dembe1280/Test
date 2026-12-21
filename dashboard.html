@@ -1,0 +1,75 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>Mastercommerce Dashboard</title><link rel="icon" href="favicon-48.png">
+<style>
+:root{--bg:#fff;--soft:#f3f3f3;--line:#e7e7e7;--text:#111;--mute:#6b6b6b}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--text)}
+header{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line);font-weight:700}header img{width:30px;height:30px}
+nav{display:flex;gap:6px;overflow-x:auto;padding:10px 18px;border-bottom:1px solid var(--line)}
+main{max-width:860px;margin:auto;padding:18px}h2{font-size:20px;margin:8px 0 14px}
+button{font:inherit;border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:999px;padding:8px 14px;cursor:pointer;white-space:nowrap}
+button.on,button.main{background:var(--text);color:#fff;border-color:var(--text)}
+input,textarea{font:inherit;width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:12px;margin:4px 0 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.card{border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px;overflow-wrap:anywhere}
+.card b.num{display:block;font-size:24px}.card small{color:var(--mute)}.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+#msg{color:var(--mute);min-height:22px}[hidden]{display:none!important}
+</style></head><body>
+<header><img src="icon.PNG" alt="">Mastercommerce Dashboard</header>
+<nav id="nav" hidden></nav>
+<main><p id="msg" role="status"></p>
+<div id="login"><h2>Owner sign in</h2><input id="email" type="email" placeholder="Email" autocomplete="username"><input id="pass" type="password" placeholder="Password" autocomplete="current-password"><input id="code" type="password" placeholder="Owner passphrase (/admin2)"><button class="main" id="go">Sign in</button></div>
+<div id="view"></div></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const sb=supabase.createClient("https://rxqxkwqyozwiilqgkclo.supabase.co","sb_publishable_550b8A26U_FuaqjzF-ONhQ_BVgTq7SR");
+const API="https://mastercommerce-backend.vercel.app/api/",$=id=>document.getElementById(id);
+let code="";
+const say=t=>$("msg").textContent=t;
+async function call(path,body){const {data}=await sb.auth.getSession();if(!data.session)throw Error("Please sign in again.");
+const r=await fetch(API+path,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+data.session.access_token},body:JSON.stringify(body)});
+const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||"Request failed");return j.data}
+const owner=(action,values={})=>call("premium-admin",{action,values,p_code:code});
+const admin=(action,extra={})=>call("admin",{action,...extra});
+function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
+const view=(...n)=>$("view").append(...n);
+function btn(label,fn,cls){const b=el("button",label,cls);b.onclick=async()=>{b.disabled=true;say("Working…");try{await fn();if($("msg").textContent==="Working…")say("")}catch(e){say(e.message)}b.disabled=false};return b}
+const nice=v=>v==null?"—":/^\d{4}-\d\d-\d\dT/.test(v)?new Date(v).toLocaleString("en-ZA"):typeof v==="object"?JSON.stringify(v):String(v);
+function list(rows,actions){if(!rows.length)return view(el("p","Nothing here yet."));for(const r of rows){const c=el("div",null,"card");
+for(const [k,v] of Object.entries(r)){const line=el("div");line.append(el("small",k.replace(/_/g," ")+": "),nice(k==="phone"?String(v).slice(0,10):v));c.append(line)}
+if(actions){const row=el("div",null,"row");row.append(...actions(r));c.append(row)}view(c)}}
+function numbers(o){const g=el("div",null,"grid");for(const [k,v] of Object.entries(o)){const c=el("div",null,"card");c.append(el("small",k),el("b",v,"num"));g.append(c)}view(g)}
+function form(title,values,save){view(el("h2",title));const inputs={};for(const k in values){const money=k.endsWith("_zar"),i=el("input");i.type="number";i.value=money?values[k]/100:values[k];
+view(el("label",money?k.replace("_price_zar"," price (R)"):k.replace(/_/g," ")),i);inputs[k]=[i,money]}
+view(btn("Save "+title,async()=>{const out={};for(const k in inputs){const [i,m]=inputs[k];out[k]=Math.round(Number(i.value)*(m?100:1))}await save(out);say("Saved.")},"main"))}
+const act=(label,fn,warn)=>btn(label,async()=>{if(warn&&!confirm(warn))return;await fn();await show(current);say("Done.")});
+const pages={
+async Home(){const s=await owner("stats"),a=await admin("stats");numbers({"Website Premium":s.web_active,"WhatsApp Premium":s.wa_active,"Income this month":"R"+(s.web_month+s.wa_month),"Income all time":"R"+(s.web_total+s.wa_total),"Requests today":s.requests_today,"Users":a.users,"Open bugs":a.openBugs,"Failed requests":a.failedRequests})},
+async Prices(){const w=await owner("get"),a=await owner("wa_get");form("Website",w,v=>owner("update",v));form("WhatsApp",a,v=>owner("wa_update",v))},
+async "WhatsApp"(){const subs=await owner("wa_subs"),all=await owner("wa_learners");
+const grant=phone=>act("Give Premium",async()=>{const d=prompt("Days of Premium from today (replaces any current end date)","30");if(d)await owner("wa_grant",{phone,days:Number(d)})});
+view(el("h2","Premium learners"));list(subs,r=>[grant(r.phone),act("Remove",()=>owner("wa_revoke",{phone:r.phone}),"Remove this learner’s Premium?")]);
+view(el("h2","Recent learners"));list(all,r=>[grant(r.phone)])},
+async Users(){const u=await admin("users");view(el("h2","Website users"));list(u,r=>[
+act("Rename",async()=>{const n=prompt("New name",r.display_name||"");if(n)await admin("rename_user",{user_id:r.user_id,display_name:n})}),
+act(r.is_blocked?"Unblock":"Block",()=>admin("block_user",{user_id:r.user_id,blocked:!r.is_blocked}),"Are you sure?"),
+act("Mute",()=>admin("mute_user",{user_id:r.user_id,muted:true}),"Mute this user?"),act("Unmute",()=>admin("mute_user",{user_id:r.user_id,muted:false}))])},
+async Reports(){list(await admin("reports"),r=>["reviewed","dismissed","actioned"].map(s=>act(s,()=>admin("review_report",{report_id:r.id,status:s}))))},
+async Bugs(){list(await admin("bugs"),r=>[act(r.done?"Reopen":"Resolve",()=>admin("resolve_bug",{bug_id:r.id,done:!r.done}))])},
+async Errors(){list(await admin("errors"))},
+async Questions(){list(await admin("questions"))},
+async Activity(){list(await admin("activity"))},
+async Bot(){const p=await owner("bot_get");if(!p)return say("No personality row found.");const t=el("textarea"),on=el("input");t.rows=10;t.value=p.personality||"";on.type="checkbox";on.checked=p.enabled;on.style.width="auto";
+const l=el("label");l.append(on," Personality switched on");view(el("h2","Bot personality"),t,l,el("br"),btn("Save",async()=>{await owner("bot_update",{personality:t.value,enabled:on.checked});say("Saved.")},"main"))}
+};
+let current="Home",turn=0;
+async function show(name){current=name;const mine=++turn;$("view").replaceChildren();say("Loading…");
+for(const b of $("nav").children)b.classList.toggle("on",b.textContent===name);
+try{await pages[name]();if(mine===turn&&$("msg").textContent==="Loading…")say("")}catch(e){say(e.message)}}
+for(const n in pages){const b=el("button",n);b.onclick=()=>show(n);$("nav").append(b)}
+const out=el("button","Sign out");out.onclick=async()=>{await sb.auth.signOut();location.reload()};$("nav").append(out);
+$("go").onclick=async()=>{code=$("code").value;if(!code)return say("Enter your owner passphrase.");say("Signing in…");
+if($("email").value){const {error}=await sb.auth.signInWithPassword({email:$("email").value,password:$("pass").value});if(error)return say(error.message)}
+try{await owner("wa_get")}catch(e){return say(e.message)}
+$("login").hidden=true;$("nav").hidden=false;show("Home")};
+</script></body></html>
