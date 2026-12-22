@@ -141,8 +141,20 @@ const mode=el("button");mode.append(icon("Theme"));mode.title="Dark or light mod
 const out=el("button","Sign out");out.prepend(icon("Out"));out.onclick=async()=>{await sb.auth.signOut();location.reload()};$("nav").append(out);
 $("go").onclick=async()=>{say("Signing in…");
 if($("email").value){const {error}=await sb.auth.signInWithPassword({email:$("email").value,password:$("pass").value});if(error)return say(error.message)}
-try{await owner("wa_get")}catch(e){return say(e.message)}
-$("login").hidden=true;$("nav").hidden=false;show("Home")};
+try{await owner("wa_get")}catch(e){if(!/Two-step/.test(e.message))return say(e.message);
+try{return await twoStep()}catch(x){return say(x.message)}}
+enter()};
+function enter(){$("login").hidden=true;$("nav").hidden=false;show("Home")}
+// Two-step login with an authenticator app (Google Authenticator, Microsoft Authenticator and similar).
+async function twoStep(){const ok=r=>{if(r.error)throw r.error;return r.data};
+const factors=ok(await sb.auth.mfa.listFactors()).all.filter(f=>f.factor_type==="totp");
+let id=(factors.find(f=>f.status==="verified")||{}).id;
+const box=el("div",null,"card"),code=el("input");code.inputMode="numeric";code.autocomplete="one-time-code";code.placeholder="6-digit code";
+if(!id){for(const f of factors)ok(await sb.auth.mfa.unenroll({factorId:f.id}));
+const made=ok(await sb.auth.mfa.enroll({factorType:"totp"})),qr=el("img");id=made.id;qr.src=made.totp.qr_code;qr.alt="QR code";qr.style.cssText="width:200px;background:#fff;padding:8px";
+box.append(el("p","Scan this with an authenticator app, or type the key in by hand."),qr,el("p",made.totp.secret))}
+box.append(code,btn("Verify",async()=>{ok(await sb.auth.mfa.challengeAndVerify({factorId:id,code:code.value.trim()}));await owner("wa_get");box.remove();enter()},"main"));
+$("login").hidden=true;view(box);say("Enter the code from your authenticator app.")}
 setInterval(()=>$("clock").textContent=new Date().toLocaleTimeString("en-ZA"),1000);
 setInterval(()=>{if(current==="Home"&&!$("nav").hidden&&!document.hidden)show("Home")},90000);
 </script></body></html>

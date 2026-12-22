@@ -66,7 +66,7 @@
       "</div>" +
       '<input id="mc-email" type="email" autocomplete="email" placeholder="Email" style="' + field + '">' +
       '<div style="position:relative;margin-bottom:14px">' +
-      '<input id="mc-pass" type="password" autocomplete="current-password" placeholder="Password (min 6 characters)" style="' + field + 'margin-bottom:0;padding-right:46px">' +
+      '<input id="mc-pass" type="password" autocomplete="current-password" placeholder="Password" style="' + field + 'margin-bottom:0;padding-right:46px">' +
       '<button type="button" id="mc-eye" aria-label="Show password" aria-pressed="false" style="position:absolute;top:0;right:0;width:44px;height:100%;display:flex;align-items:center;justify-content:center;background:none;border:0;padding:0;cursor:pointer;color:#555"></button>' +
       "</div>" +
       '<button type="button" id="mc-go" style="width:100%;padding:12px;margin-bottom:10px;font-size:16px;font-weight:600;border:0;border-radius:8px;background:#1a56db;color:#fff;cursor:pointer"></button>' +
@@ -87,6 +87,7 @@
       $("mc-title").textContent = signup ? "Create your free account" : "Log in to continue";
       $("mc-names").style.display = signup ? "block" : "none";
       $("mc-pass").setAttribute("autocomplete", signup ? "new-password" : "current-password");
+      $("mc-pass").setAttribute("placeholder", signup ? "Password (min 8 characters)" : "Password");
       $("mc-go").textContent = signup ? "Create account" : "Log in";
       $("mc-switch").textContent = signup ? "Already have an account? Log in" : "New here? Create a free account";
       $("mc-forgot").style.display = signup ? "none" : "block";
@@ -111,7 +112,8 @@
         if (!last) { say("Please enter your surname."); return; }
       }
       if (!email || email.indexOf("@") < 1) { say("Please enter a valid email address."); return; }
-      if (!pass || pass.length < 6) { say("Your password must be at least 6 characters."); return; }
+      if (!pass) { say("Please enter your password."); return; }
+      if (mode === "signup" && pass.length < 8) { say("Your password must be at least 8 characters."); return; }
       say("");
       busy(true);
       try {
