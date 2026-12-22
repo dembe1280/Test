@@ -4351,61 +4351,6 @@ document.addEventListener("DOMContentLoaded", () => {
     /* remove API settings an older version may have saved in this browser */
     try { localStorage.removeItem("mastercommerce-ai-local-config-v1"); } catch (e) { /* storage blocked */ }
 
-    function mcOwnerSettings() {
-      let code;
-      try { code = mcApiCode(); } catch (e) { alert("Type /admin2 and unlock with Face ID or your passphrase first."); return; }
-      const overlay = document.createElement("div");
-      overlay.id = "mcApiSettings";
-      overlay.style.cssText = "position:fixed;inset:0;z-index:10000;background:#0008;display:flex;align-items:center;justify-content:center;padding:16px";
-      const field = "box-sizing:border-box;width:100%;padding:11px;margin:7px 0 14px";
-      overlay.innerHTML = `<section style="background:var(--bg-primary,#fff);color:var(--text-primary,#222);border-radius:16px;padding:20px;width:min(460px,96vw);max-height:90vh;overflow:auto;box-shadow:0 12px 40px #0005"><h2>Owner Admin</h2><div style="display:flex;justify-content:flex-end"><button id="mcAIClose" style="padding:11px">Close</button></div><button id="mcAIUsage" type="button" style="padding:11px;margin-top:10px;width:100%">Usage dashboard</button><button id="mcLearnDash" type="button" style="padding:11px;margin-top:10px;width:100%">Learning dashboard</button><button id="mcPremiumStats" type="button" style="padding:11px;margin-top:10px;width:100%">Premium numbers</button>
-        <button id="mcPremiumAdmin" type="button" style="padding:11px;margin-top:10px;width:100%">Premium & usage limits</button><p style="white-space:pre-line" id="mcAIStatus" role="status" aria-live="polite"></p></section>`;
-      document.body.appendChild(overlay);
-      const $ = id => overlay.querySelector(id);
-      const status = msg => { $("#mcAIStatus").textContent = msg; };
-      $("#mcAIUsage").onclick = () => mcUsageDashboard();
-      $("#mcLearnDash").onclick = () => mcLearningDashboard();
-      $("#mcPremiumStats").onclick = async () => {
-        status("Loading…");
-        try {
-          const d = await window.MC.premium.admin("stats", {}, mcApiCode());
-          status(`Active Premium: website ${d.web_active}, WhatsApp ${d.wa_active}\nIncome this month: website R${d.web_month}, WhatsApp R${d.wa_month}\nIncome all time: website R${d.web_total}, WhatsApp R${d.wa_total}\nRequests today: ${d.requests_today}`);
-        } catch (e) { status("Premium numbers: " + (e.message || "Could not load.")); }
-      };
-      $("#mcPremiumAdmin").onclick = async () => {
-        const button = $("#mcPremiumAdmin"); button.disabled = true;
-        try {
-          const cfg = await window.MC.premium.admin("get", {}, mcApiCode());
-          const fields = [
-            ["monthly_price_zar", "Monthly price (cents)"], ["annual_price_zar", "Annual price (cents)"],
-            ["free_allowance", "Free monthly credits"], ["premium_allowance", "Premium period credits"],
-            ["basic_cost", "Basic task cost"], ["intermediate_cost", "Intermediate task cost"], ["deep_cost", "Deep task cost"]
-          ];
-          const values = {};
-          for (const [key, label] of fields) {
-            const raw = prompt(label, String(cfg[key]));
-            if (raw === null) return;
-            if (!/^\d+$/.test(raw.trim())) throw new Error("Enter a whole number for " + label + ".");
-            values[key] = Number(raw.trim());
-          }
-          await window.MC.premium.admin("update", values, mcApiCode());
-          status("Premium pricing and usage limits saved.");
-        } catch (e) { status("Premium settings: " + (e.message || "Administrator access required.")); }
-        finally { button.disabled = false; }
-      };
-      $("#mcAIClose").onclick = () => overlay.remove();
-      overlay.addEventListener("click", e => { if (e.target === overlay) overlay.remove(); });
-    }
-
-    const mcOwnerMenuButton = document.createElement("button");
-    mcOwnerMenuButton.className = "nav-item";
-    mcOwnerMenuButton.type = "button";
-    mcOwnerMenuButton.textContent = "Owner Admin";
-    mcOwnerMenuButton.hidden = true;
-    mcOwnerMenuButton.style.display = "none";
-    mcOwnerMenuButton.addEventListener("click", () => { closeSidebarMenu(); mcOwnerSettings(); });
-    if (sidebar && sidebar.querySelector(".sidebar-nav")) sidebar.querySelector(".sidebar-nav").appendChild(mcOwnerMenuButton);
-
     /* How answers must be laid out. The app draws these as clean tables and proper maths notation. */
     const MC_MATH_RULE = "MATHS NOTATION: the app draws LaTeX as proper mathematical notation, so write every fraction, power, root, subscript and formula in LaTeX: inline inside $...$ and each displayed equation on its own line inside $$...$$. Example: $$\\text{Interest} = \\frac{P \\times r \\times t}{100}$$ and $$FV = PV \\times (1 + i)^{n}$$. Use real symbols (×, ÷, ≈, ≤, ≥, ≠, ±, √, ∑, →, %) and never * for times or ^ for powers outside LaTeX. Put every equation or step on its own line. Write rand amounts as R1 250 000 (a space as thousands separator).";
 
@@ -5273,11 +5218,6 @@ document.addEventListener("DOMContentLoaded", () => {
     function sendQuestion() {
         const question = questionInput.value.trim();
         if (!question) return;
-        if (typeof mcAdminSilent === "function" && mcAdminSilent(question)) {
-            questionInput.value = "";
-            autoResizeInput();
-            return;
-        }
         addMessage(escapeHtml(question), "user");
         questionInput.value = "";
         autoResizeInput();
@@ -13898,29 +13838,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
 
     /* =========================================================
-       QUESTION PAPERS (ADD-ON) - secret admin upload + viewer
-
-       HOW IT WORKS
-       - The owner types /admin in the normal input box and unlocks
-         with Face ID or the phone passcode (see OWNER ADMIN near
-         the end of this file). The admin panel then opens from the
-         chat, where papers can be uploaded (PDF, image or text),
-         tagged by subject / grade / year / type.
-       - Learners open  + menu > Study tools > Question papers
-         to browse and view the papers. They cannot upload or delete.
-       - SHARED STORAGE: when MC_CLOUD (just below) is filled in,
-         papers are stored in your free Supabase project, so every
-         learner on every device sees them, and they stay until you
-         press Delete. Uploads and deletes are checked against the
-         secret code ON THE SERVER, so nobody else can add or remove
-         papers. Run supabase-setup.sql once to create the tables.
-       - If MC_CLOUD is left empty the papers are kept only in this
-         browser (IndexedDB) and only that device can see them.
+       QUESTION PAPERS (ADD-ON) - viewer
+       Learners open  + menu > Study tools > Question papers.
+       Papers are uploaded and deleted on dashboard.html.
     ========================================================= */
-
-    /* The admin code is no longer stored in this file. Face ID / passcode
-       releases it into memory only. Reading .code while locked throws. */
-    const MC_ADMIN = { get code() { return mcAdminSecret(); } };
 
     /* Paste your Supabase details here (Project Settings > API):
        url = "https://xxxxxxxx.supabase.co"
@@ -14000,46 +13921,10 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
-    async function qpLocalPut(meta, data) {
-        const db = await qpDb();
-        if (!db) {
-            qpMemMeta.push(meta);
-            qpMemFiles[meta.id] = { id: meta.id, data };
-            return;
-        }
-        return new Promise((resolve, reject) => {
-            const tx = db.transaction(["meta", "files"], "readwrite");
-            tx.objectStore("meta").put(meta);
-            tx.objectStore("files").put({ id: meta.id, data });
-            tx.oncomplete = () => resolve();
-            tx.onerror = () => reject(tx.error || new Error("Could not save"));
-            tx.onabort = () => reject(tx.error || new Error("Storage is full"));
-        });
-    }
 
-    async function qpLocalDelete(id) {
-        const db = await qpDb();
-        if (!db) {
-            const i = qpMemMeta.findIndex(m => m.id === id);
-            if (i >= 0) qpMemMeta.splice(i, 1);
-            delete qpMemFiles[id];
-            delete qpMemFiles["cache:" + id];
-            return;
-        }
-        return new Promise(resolve => {
-            const tx = db.transaction(["meta", "files"], "readwrite");
-            tx.objectStore("meta").delete(id);
-            tx.objectStore("files").delete(id);
-            tx.objectStore("files").delete("cache:" + id);
-            tx.oncomplete = () => resolve();
-            tx.onerror = () => resolve();
-            tx.onabort = () => resolve();
-        });
-    }
 
     /* ----- shared copy (Supabase over plain fetch, no library needed) ----- */
 
-    const QP_CHUNK = 700 * 1024;      /* bytes per upload piece */
     const QP_PAGE = 4;                /* pieces fetched per request */
 
     function qpHeaders(extra) {
@@ -14071,20 +13956,7 @@ document.addEventListener("DOMContentLoaded", () => {
         return res;
     }
 
-    const qpRpc = (name, args) => qpFetch("rpc/" + name, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(args)
-    });
 
-    function qpToBase64(blob) {
-        return new Promise((resolve, reject) => {
-            const r = new FileReader();
-            r.onload = () => resolve(String(r.result).slice(String(r.result).indexOf(",") + 1));
-            r.onerror = () => reject(r.error || new Error("Could not read the file"));
-            r.readAsDataURL(blob);
-        });
-    }
 
     function qpFromBase64(b64) {
         const bin = atob(b64);
@@ -14110,32 +13982,6 @@ document.addEventListener("DOMContentLoaded", () => {
         };
         try { return await pull(base + ",session,paper_no,language,ready"); }
         catch (e) { if (e && e.network) throw e; return pull(base); }   /* older database without the extra columns */
-    }
-
-    async function qpCloudPut(meta, data, onProgress) {
-        const code = MC_ADMIN.code;
-        const total = Math.max(1, Math.ceil(data.byteLength / QP_CHUNK));
-        try {
-            await qpRpc("paper_add", {
-                p_code: code, p_id: meta.id, p_title: meta.title, p_subject: meta.subject, p_type: meta.type,
-                p_grade: meta.grade, p_year: meta.year, p_name: meta.name, p_mime: meta.mime,
-                p_size: meta.size, p_added: meta.added
-            });
-            for (let i = 0; i < total; i++) {
-                const part = data.slice(i * QP_CHUNK, (i + 1) * QP_CHUNK);
-                const b64 = await qpToBase64(new Blob([part]));
-                let tries = 0;
-                for (;;) {
-                    try { await qpRpc("paper_chunk", { p_code: code, p_id: meta.id, p_idx: i, p_data: b64 }); break; }
-                    catch (e) { if (e.badCode || ++tries >= 3) throw e; await new Promise(r => setTimeout(r, 800 * tries)); }
-                }
-                if (onProgress) onProgress((i + 1) / total);
-            }
-            await qpRpc("paper_finish", { p_code: code, p_id: meta.id, p_chunks: total });
-        } catch (e) {
-            try { await qpRpc("paper_delete", { p_code: code, p_id: meta.id }); } catch (x) { /* ignore */ }
-            throw e;
-        }
     }
 
     async function qpCloudFile(meta, onProgress) {
@@ -14199,27 +14045,6 @@ document.addEventListener("DOMContentLoaded", () => {
         return qpCloudOn() ? qpCloudFile(meta, onProgress) : qpLocalFile(meta.id);
     }
 
-    async function qpPut(meta, data, onProgress) {
-        if (qpCloudOn()) return qpCloudPut(meta, data, onProgress);
-        return qpLocalPut(meta, data);
-    }
-
-    async function qpDelete(id) {
-        if (qpCloudOn()) {
-            await qpRpc("paper_delete", { p_code: MC_ADMIN.code, p_id: id });
-            await qpLocalDelete(id);
-            return;
-        }
-        return qpLocalDelete(id);
-    }
-
-    function qpFriendlyError(e) {
-        if (!e) return "Something went wrong.";
-        if (e.locked) return e.message;
-        if (e.badCode) return "The server rejected the admin code. If you changed it on the server, type /admin reset in the chat and set admin up again with the new code.";
-        if (e.missing) return "The shared storage tables were not found. Run the setup SQL in Supabase once.";
-        return e.message || "Something went wrong.";
-    }
 
 
     function qpSort(list) {
@@ -14261,9 +14086,6 @@ document.addEventListener("DOMContentLoaded", () => {
         return { overlay, card };
     }
 
-    function qpOptions(list, selected) {
-        return list.map(s => `<option value="${escapeHtml(s)}"${s === selected ? " selected" : ""}>${escapeHtml(s)}</option>`).join("");
-    }
 
     function qpMetaLine(m) {
         return [m.type, m.subject, m.grade, m.year].filter(Boolean).map(escapeHtml).join(" \u00b7 ");
@@ -14440,7 +14262,6 @@ document.addEventListener("DOMContentLoaded", () => {
     /* =========================================================
        STUDY HUB
        Mark my answer · Search inside papers · Study plan · Weak topics
-       and the owner's Learning dashboard (opened from /admin2).
        Needs the SQL file mastercommerce-learning.sql run once in Supabase,
        and the new backend files deployed on Vercel.
     ========================================================= */
@@ -15084,229 +14905,6 @@ document.addEventListener("DOMContentLoaded", () => {
         mcLhAskPaper(b.dataset.id, b.dataset.q, addThinkingMessage());
     });
 
-    /* ---------- OWNER: learning dashboard (/admin2) ---------- */
-
-    async function mcLhAdminPost(path, body) {
-        const sess = await mcLhSession();
-        if (!sess) throw new Error("Please log in.");
-        const res = await fetch(MC_LH_BACKEND + path, {
-            method: "POST",
-            headers: { Authorization: "Bearer " + sess.access_token, "Content-Type": "application/json" },
-            body: JSON.stringify(Object.assign({ p_code: mcApiCode() }, body))
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || "Owner access required.");
-        return data;
-    }
-
-    function mcLearningDashboard() {
-        try { mcApiCode(); } catch (e) { alert("Type /admin2 and unlock first."); return; }
-        const old = document.getElementById("mcLearnPanel");
-        if (old) old.remove();
-        const overlay = document.createElement("div");
-        overlay.id = "mcLearnPanel";
-        overlay.className = "mcu-overlay";
-        overlay.innerHTML = `<section class="mcu-card" role="dialog" aria-label="Learning dashboard"><div class="mcu-head"><h2>Learning</h2>` +
-            `<select id="mclDays" aria-label="Period"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option></select>` +
-            `<button type="button" class="mcu-close" aria-label="Close">✕</button></div><div id="mclBody"><p class="mcu-empty">Loading…</p></div></section>`;
-        document.body.appendChild(overlay);
-        overlay.querySelector(".mcu-close").onclick = () => overlay.remove();
-        overlay.addEventListener("click", e => { if (e.target === overlay) overlay.remove(); });
-        const body = overlay.querySelector("#mclBody"), daysSel = overlay.querySelector("#mclDays");
-        const num = n => Number(n || 0).toLocaleString("en-ZA");
-        let indexing = false;
-
-        const draw = d => {
-            const L = d.learners || {}, F = d.features || {}, M = d.marking || {}, I = d.index || {};
-            const maxDay = Math.max(1, ...(d.daily || []).map(x => x.n));
-            const bars = (d.daily || []).map(x => `<span class="mcu-bar" title="${escapeHtml(String(x.day))}: ${x.n}"><i style="height:${Math.max(6, Math.round(x.n / maxDay * 100))}%"></i></span>`).join("");
-            const topMax = Math.max(1, ...(d.top_subjects || []).map(x => x.n));
-            const top = (d.top_subjects || []).map(x => `<div class="mcu-row"><span>${escapeHtml(x.subject)}</span><span class="mcu-meter"><i style="width:${Math.round(x.n / topMax * 100)}%"></i></span><b>${num(x.n)}</b></div>`).join("");
-            const nf = (d.not_found || []).map(x => `<li><span>${escapeHtml(x.q)}${x.subject ? `<small> · ${escapeHtml(x.subject)}</small>` : ""}</span><b>${num(x.n)}</b></li>`).join("");
-            const wk = (d.weak_topics || []).map(x => `<li><span>${escapeHtml(x.topic)}<small> · ${escapeHtml(x.subject)} · ${x.n} tries</small></span><b>${x.pct}%</b></li>`).join("");
-            const covered = (I.done || 0) + (I.no_text || 0) + (I.error || 0);
-            body.innerHTML =
-                `<div class="mcu-tiles">` +
-                `<div class="mcu-tile"><b>${num(L.signed_up)}</b><span>Signed up</span></div>` +
-                `<div class="mcu-tile"><b>${num(L.active)}</b><span>Active learners</span></div>` +
-                `<div class="mcu-tile"><b>${num(L.with_exam_dates)}</b><span>Have exam dates</span></div>` +
-                `<div class="mcu-tile"><b>${num(M.marked)}</b><span>Answers marked</span></div>` +
-                `<div class="mcu-tile"><b>${M.avg_pct == null ? "-" : M.avg_pct + "%"}</b><span>Average mark</span></div>` +
-                `<div class="mcu-tile"><b>${num(M.quiz)}</b><span>Quiz answers</span></div>` +
-                `</div>` +
-                `<p class="mcu-note">Typed requests ${num(F.typed)} · Searches ${num(F.search)} · Marking ${num(F.mark)} · Ask about a paper ${num(F.ask)}</p>` +
-                `<h3>Activity per day</h3>${bars ? `<div class="mcu-bars">${bars}</div>` : `<p class="mcu-empty">Nothing yet.</p>`}` +
-                `<h3>Most requested subjects</h3>${top || `<p class="mcu-empty">Nothing yet.</p>`}` +
-                `<h3>Asked for but not found (add these next)</h3>${nf ? `<ol class="mcu-list">${nf}</ol>` : `<p class="mcu-empty">Nothing missing. Good.</p>`}` +
-                `<h3>Weakest topics across learners</h3>${wk ? `<ol class="mcu-list">${wk}</ol>` : `<p class="mcu-empty">Needs a few marked answers first.</p>`}` +
-                `<h3>Search inside papers</h3>` +
-                `<p class="mcu-note">${num(I.done)} of ${num(I.total)} papers readable · ${num(I.waiting)} waiting · ${num(I.no_text)} scanned images (no text) · ${num(I.error)} failed</p>` +
-                `<div class="mcu-meter" style="display:block"><i style="width:${I.total ? Math.round(covered / I.total * 100) : 0}%"></i></div>` +
-                `<button type="button" class="mc-st-btn" id="mclIndex"${I.waiting ? "" : " disabled"}>${I.waiting ? "Prepare " + num(I.waiting) + " papers for search" : "All papers are prepared"}</button>` +
-                `<p class="mcu-note" id="mclIndexMsg"></p>`;
-            const btn = body.querySelector("#mclIndex");
-            if (btn) btn.onclick = async () => {
-                if (indexing) return;
-                indexing = true; btn.disabled = true;
-                const msg = body.querySelector("#mclIndexMsg");
-                try {
-                    for (let guard = 0; guard < 2000 && document.body.contains(overlay); guard++) {
-                        const r = await mcLhAdminPost("paper-index", { limit: 3 });
-                        const s = r.status || {};
-                        msg.textContent = "Prepared " + num(s.done) + " · waiting " + num(s.waiting) + " · failed " + num(s.error) + ". Keep this window open.";
-                        if (!s.waiting || !r.processed) break;
-                    }
-                } catch (e) { msg.textContent = "Stopped: " + e.message; }
-                indexing = false;
-                if (document.body.contains(overlay)) load();
-            };
-        };
-        const load = () => {
-            mcLhAdminPost("learning-admin", { action: "stats", days: Number(daysSel.value) })
-                .then(r => draw(r.data || {}))
-                .catch(e => { body.innerHTML = `<p class="mcu-empty">${escapeHtml(mcLhFriendly(e))}</p>`; });
-        };
-        daysSel.onchange = load;
-        load();
-    }
-
-    /* ---------- ADMIN panel (opened only by the secret code) ---------- */
-
-    function mcOpenAdminPanel() {
-        if (!mcSession.active) {
-            mcSay(`<p>Admin is locked. Type <strong>/admin</strong> and use Face ID or your passcode.</p>`);
-            return;
-        }
-        const { overlay, card } = qpMakeOverlay("mcQpAdmin", "Admin - question papers", false);
-
-        const thisYear = new Date().getFullYear();
-        card.innerHTML =
-            `<div class="mc-st-head"><strong>Admin: question papers</strong>` +
-            `<button type="button" class="mc-st-close" data-qp="close" aria-label="Close admin">✕</button></div>` +
-            `<p class="mc-qp-note">Papers added here show up for learners under <strong>Study tools → Question papers</strong>.</p>` +
-            (qpCloudOn()
-                ? `<p class="mc-qp-note mc-qp-good">Shared storage is ON: every learner can see these papers, and they stay until you delete them.</p>`
-                : `<p class="mc-qp-note mc-qp-warn">Shared storage is NOT set up yet, so papers are saved on this device only and other learners cannot see them. Fill in MC_CLOUD in script.js (see the setup steps).</p>`) +
-            `<label class="mc-st-label">Subject<select class="mc-st-select" id="qpSubject">${qpOptions(MC_QP.subjects, "Accounting")}</select></label>` +
-            `<label class="mc-st-label">Type<select class="mc-st-select" id="qpType">${qpOptions(MC_QP.types, "Question paper")}</select></label>` +
-            `<label class="mc-st-label">Grade<select class="mc-st-select" id="qpGrade">${qpOptions(MC_QP.grades, "Grade 12")}</select></label>` +
-            `<label class="mc-st-label">Year<input class="mc-st-select" id="qpYear" type="number" inputmode="numeric" min="1990" max="${thisYear + 1}" value="${thisYear}"></label>` +
-            `<label class="mc-st-label">Title (optional - uses the file name if empty)<input class="mc-st-select" id="qpTitle" type="text" maxlength="120" placeholder="e.g. November Paper 1"></label>` +
-            `<label class="mc-st-label">File(s) - PDF, image or text, up to 25 MB each<input class="mc-st-select" id="qpFiles" type="file" multiple accept="application/pdf,.pdf,image/*,.txt,text/plain"></label>` +
-            `<button type="button" class="mc-st-btn" data-qp="upload">Upload</button>` +
-            `<div class="mc-qp-status" id="qpStatus" role="status"></div>` +
-            `<div id="qpMigrate"></div>` +
-            `<h3 class="mc-qp-h">Uploaded papers</h3><div id="qpAdminList"></div>`;
-
-        const status = card.querySelector("#qpStatus");
-        const listBox = card.querySelector("#qpAdminList");
-        const say = (msg, bad) => { status.textContent = msg; status.className = "mc-qp-status" + (bad ? " bad" : ""); };
-
-        async function refresh() {
-            let all;
-            try { all = qpSort(await qpAll()); }
-            catch (e) { listBox.innerHTML = `<p class="mc-qp-empty">${escapeHtml(qpFriendlyError(e))}</p>`; return; }
-            if (qpCloudOn()) {
-                const local = await qpLocalAll();
-                card.querySelector("#qpMigrate").innerHTML = local.length
-                    ? `<p class="mc-qp-note">${local.length} paper${local.length === 1 ? " is" : "s are"} saved only on this device.</p><button type="button" class="mc-st-btn" data-qp="migrate">Move them to shared storage</button>`
-                    : "";
-            }
-            if (!all.length) { listBox.innerHTML = `<p class="mc-qp-empty">No papers uploaded yet.</p>`; return; }
-            listBox.innerHTML = all.map(m =>
-                `<div class="mc-qp-row"><div class="mc-qp-info"><div class="mc-qp-title">${escapeHtml(m.title)}</div>` +
-                `<div class="mc-qp-sub">${qpMetaLine(m)}</div></div>` +
-                `<div class="mc-qp-actions"><button type="button" class="mc-st-btn" data-qp="view" data-id="${escapeHtml(m.id)}">View</button>` +
-                `<button type="button" class="mc-st-btn bad" data-qp="del" data-id="${escapeHtml(m.id)}">Delete</button></div></div>`
-            ).join("");
-        }
-
-        let busy = false;
-        async function upload() {
-            if (busy) return;
-            const input = card.querySelector("#qpFiles");
-            const files = Array.from(input.files || []);
-            if (!files.length) { say("Choose at least one file first.", true); return; }
-            const subject = card.querySelector("#qpSubject").value;
-            const type = card.querySelector("#qpType").value;
-            const grade = card.querySelector("#qpGrade").value;
-            const year = card.querySelector("#qpYear").value.trim();
-            const customTitle = card.querySelector("#qpTitle").value.trim();
-
-            busy = true;
-            let ok = 0;
-            const problems = [];
-            for (let i = 0; i < files.length; i++) {
-                const f = files[i];
-                const label = `Saving ${i + 1} of ${files.length}: ${f.name}`;
-                say(label + "…");
-                const lower = f.name.toLowerCase();
-                const allowed = f.type === "application/pdf" || /^image\//.test(f.type) || f.type === "text/plain" ||
-                    /\.(pdf|png|jpe?g|gif|webp|bmp|txt)$/.test(lower);
-                if (!allowed) { problems.push(`${f.name}: only PDF, image or text files`); continue; }
-                if (f.size > MC_QP.maxBytes) { problems.push(`${f.name}: bigger than 25 MB`); continue; }
-                try {
-                    const data = await f.arrayBuffer();
-                    const base = f.name.replace(/\.[^.]+$/, "");
-                    const meta = {
-                        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
-                        title: (files.length === 1 && customTitle) ? customTitle : (customTitle ? `${customTitle} - ${base}` : base),
-                        subject, type, grade, year,
-                        name: f.name,
-                        mime: f.type || (/\.pdf$/.test(lower) ? "application/pdf" : /\.txt$/.test(lower) ? "text/plain" : ""),
-                        size: f.size,
-                        added: Date.now()
-                    };
-                    await qpPut(meta, data, frac => say(`${label} (${Math.round(frac * 100)}%)`));
-                    ok++;
-                } catch (e) {
-                    console.error("Question papers:", e);
-                    problems.push(`${f.name}: ${qpCloudOn() ? qpFriendlyError(e) : "could not be saved (storage may be full)"}`);
-                    if (e && (e.badCode || e.missing)) break;
-                }
-            }
-            busy = false;
-            input.value = "";
-            say((ok ? `Uploaded ${ok} file${ok === 1 ? "" : "s"}. ` : "") + problems.join("; "), !ok && problems.length > 0);
-            refresh();
-        }
-
-        card.addEventListener("click", async e => {
-            const b = e.target.closest("[data-qp]");
-            if (!b) return;
-            const act = b.getAttribute("data-qp");
-            if (act === "close") qpCloseOverlay("mcQpAdmin");
-            else if (act === "upload") upload();
-            else if (act === "view") qpOpenViewer(b.dataset.id);
-            else if (act === "del") {
-                if (!window.confirm("Delete this paper? Learners will no longer see it.")) return;
-                try { await qpDelete(b.dataset.id); say("Deleted."); }
-                catch (err) { say("Could not delete: " + qpFriendlyError(err), true); }
-                refresh();
-            } else if (act === "migrate") {
-                b.disabled = true;
-                const local = await qpLocalAll();
-                let moved = 0;
-                for (let i = 0; i < local.length; i++) {
-                    const m = local[i];
-                    say(`Moving ${i + 1} of ${local.length}: ${m.title}…`);
-                    const f = await qpLocalFile(m.id);
-                    if (!f) continue;
-                    try {
-                        await qpCloudPut(m, f.data, frac => say(`Moving ${i + 1} of ${local.length}: ${m.title} (${Math.round(frac * 100)}%)`));
-                        await qpLocalDelete(m.id);
-                        moved++;
-                    } catch (err) { say("Could not move: " + qpFriendlyError(err), true); break; }
-                }
-                if (moved) say(`Moved ${moved} paper${moved === 1 ? "" : "s"} to shared storage.`);
-                refresh();
-            }
-        });
-
-        refresh();
-    }
-
-
     /* ---------- LEARNER list (Study tools > Question papers) ---------- */
 
     function mcOpenPapers(preset) {
@@ -15465,7 +15063,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     document.addEventListener("keydown", e => {
         if (e.key !== "Escape") return;
-        for (const id of ["mcQpViewer", "mcHub", "mcQpList", "mcQpAdmin"]) {
+        for (const id of ["mcQpViewer", "mcHub", "mcQpList"]) {
             if (document.getElementById(id)) { qpCloseOverlay(id); break; }
         }
     });
@@ -16085,378 +15683,24 @@ document.addEventListener("DOMContentLoaded", () => {
 
 
     /* =========================================================
-       OWNER ADMIN (FACE ID / PASSCODE) + TEACHING (ADD-ON)
-
-       SECURITY
-       - The admin code is NOT in this file any more. It lives only
-         on the server (Supabase) and, on your phone, encrypted
-         behind a passkey. The passkey is released only by Face ID,
-         fingerprint or the phone's screen-lock passcode
-         (WebAuthn, user verification = required).
-       - Type  /admin  in the chat to unlock. Admin mode locks by
-         itself after 15 idle minutes, after 5 minutes away from
-         the tab, on reload, or when you type  lock.
-       - Browsers that cannot hold a secret behind the passkey
-         (no WebAuthn "PRF") still require Face ID / passcode,
-         and then ask you to type the admin code each time.
-
-       TEACHING (only while admin mode is on)
-       - teach                      (teach the last question I failed)
-       - teach: question => answer
-       - when someone asks X, say Y
-       - the answer is ...          (after a failed question)
-       - list taught   /   forget 2   /   forget last   /   lock
-       Taught answers are saved as one hidden file next to the question
-       papers, so every learner gets them (no extra database setup).
-       Without shared storage they stay on this device only.
+       TAUGHT ANSWERS
+       Answers the owner taught earlier are still given to learners.
+       Owner tasks are done on dashboard.html.
     ========================================================= */
 
-    const MC_DEV_KEY = "mastercommerceAdminDevice";
     const MC_TAUGHT_KEY = "mastercommerceTaught";
-    const MC_IDLE_MS = 15 * 60 * 1000;
-    const MC_AWAY_MS = 5 * 60 * 1000;
     const MC_TAUGHT_STRONG = 0.88;
     const MC_TAUGHT_SOFT = 0.6;
-
-    const mcSession = { active: false, secret: "", timer: null, hiddenAt: 0 };
-    let mcFlow = null;                     /* pending "teach" conversation */
-    const mcLast = { q: "", at: 0 };       /* last question I could not answer */
-
-    const mcB64u = {
-        enc(buf) {
-            const b = new Uint8Array(buf);
-            let s = "";
-            for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
-            return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-        },
-        dec(str) {
-            let s = String(str).replace(/-/g, "+").replace(/_/g, "/");
-            while (s.length % 4) s += "=";
-            const bin = atob(s);
-            const out = new Uint8Array(bin.length);
-            for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-            return out;
-        }
-    };
-
-    const mcSay = html => addMessage(html, "assistant");
-    const mcTrim = (s, n) => { s = String(s); return s.length > n ? s.slice(0, n - 1) + "…" : s; };
-
-
-    /* ---------- admin session (kept in memory only) ---------- */
-
-    function mcBadge(on) {
-        let el = document.getElementById("mcAdminBadge");
-        if (!on) { if (el) el.remove(); return; }
-        if (el) return;
-        el = document.createElement("button");
-        el.id = "mcAdminBadge";
-        el.type = "button";
-        el.textContent = "Admin mode on · tap to lock";
-        el.style.cssText = "position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:2500;padding:6px 14px;border-radius:999px;border:none;background:#1f7a3d;color:#fff;font:600 12px system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.3)";
-        el.addEventListener("click", () => mcSessionEnd("Admin mode locked."));
-        document.body.appendChild(el);
-    }
-
-    function mcSessionTouch() {
-        clearTimeout(mcSession.timer);
-        mcSession.timer = setTimeout(() => mcSessionEnd("Admin mode locked after 15 minutes without use."), MC_IDLE_MS);
-    }
-
-    function mcSessionStart(secret) {
-        mcSession.active = true;
-        mcSession.secret = secret;
-        mcSessionTouch();
-        mcBadge(true);
-    }
-
-    function mcSessionEnd(message) {
-        const wasActive = mcSession.active;
-        clearTimeout(mcSession.timer);
-        mcSession.active = false;
-        mcSession.secret = "";
-        mcFlow = null;
-        mcBadge(false);
-        qpCloseOverlay("mcQpAdmin");
-        if (wasActive && message) mcSay(`<p>${escapeHtml(message)}</p>`);
-    }
-
-    /* the only way the rest of the code reaches the admin code */
-    function mcAdminSecret() {
-        if (!mcSession.active) {
-            const err = new Error("Admin is locked. Type /admin and use Face ID or your passcode.");
-            err.locked = true;
-            throw err;
-        }
-        mcSessionTouch();
-        return mcSession.secret;
-    }
-
-    document.addEventListener("visibilitychange", () => {
-        if (document.hidden) { mcSession.hiddenAt = Date.now(); return; }
-        if (mcSession.active && mcSession.hiddenAt && Date.now() - mcSession.hiddenAt > MC_AWAY_MS) {
-            mcSessionEnd("Admin mode locked because you were away for a while.");
-        }
-        mcSession.hiddenAt = 0;
-        mcTaughtRefresh(false);
-    });
-
-
-    /* ---------- passkey (Face ID / fingerprint / passcode) ---------- */
-
-    function mcWebAuthnReady() {
-        return !!(window.isSecureContext && window.PublicKeyCredential &&
-            navigator.credentials && window.crypto && crypto.subtle && location.hostname);
-    }
-
-    function mcAuthError(e) {
-        const name = e && e.name;
-        if (!mcWebAuthnReady()) return "Face ID needs this page to be opened from a secure (https) address in a modern browser.";
-        if (name === "NotAllowedError") return "Cancelled, or Face ID / the passcode did not match. Nothing was unlocked.";
-        if (name === "SecurityError") return "This address cannot use Face ID. Open the site from its normal https address.";
-        if (name === "NotSupportedError") return "This device or browser cannot create a passkey. Make sure a screen lock (Face ID, fingerprint or passcode) is turned on.";
-        if (name === "InvalidStateError") return "A passkey for this site already exists on this device. Try /admin again.";
-        return (e && e.message) || "Something went wrong with Face ID.";
-    }
-
-    async function mcPasskeyCreate() {
-        const cred = await navigator.credentials.create({
-            publicKey: {
-                challenge: crypto.getRandomValues(new Uint8Array(32)),
-                rp: { name: "Mastercommerce", id: location.hostname },
-                user: { id: crypto.getRandomValues(new Uint8Array(16)), name: "owner", displayName: "Mastercommerce owner" },
-                pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
-                authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "preferred" },
-                attestation: "none",
-                timeout: 120000,
-                extensions: { prf: {} }
-            }
-        });
-        return { id: mcB64u.enc(cred.rawId) };
-    }
-
-    async function mcPasskeyGet(credId, prfSalt) {
-        const publicKey = {
-            challenge: crypto.getRandomValues(new Uint8Array(32)),
-            rpId: location.hostname,
-            allowCredentials: [{ type: "public-key", id: mcB64u.dec(credId) }],
-            userVerification: "required",
-            timeout: 120000
-        };
-        if (prfSalt) publicKey.extensions = { prf: { eval: { first: prfSalt } } };
-        const assertion = await navigator.credentials.get({ publicKey });
-        const ext = assertion.getClientExtensionResults ? assertion.getClientExtensionResults() : {};
-        const first = ext.prf && ext.prf.results && ext.prf.results.first;
-        return { prf: first ? new Uint8Array(first) : null };
-    }
-
-    async function mcEncrypt(prf, secret) {
-        const key = await crypto.subtle.importKey("raw", prf, "AES-GCM", false, ["encrypt"]);
-        const iv = crypto.getRandomValues(new Uint8Array(12));
-        const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(secret));
-        return { iv: mcB64u.enc(iv), ct: mcB64u.enc(ct) };
-    }
-
-    async function mcDecrypt(prf, rec) {
-        const key = await crypto.subtle.importKey("raw", prf, "AES-GCM", false, ["decrypt"]);
-        const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: mcB64u.dec(rec.iv) }, key, mcB64u.dec(rec.ct));
-        return new TextDecoder().decode(pt);
-    }
-
-    function mcDeviceRec() {
-        try { return JSON.parse(localStorage.getItem(MC_DEV_KEY) || "null"); } catch (e) { return null; }
-    }
-
-    /* asks the server whether a code is right (true / false), using the paper functions */
-    async function mcVerifyCode(code) {
-        if (!qpCloudOn()) return true;
-        try {
-            await qpRpc("paper_delete", { p_code: code, p_id: "__check__" });
-            return true;
-        } catch (e) {
-            if (e.badCode) return false;
-            throw e;
-        }
-    }
-
-    function mcPrompt(title, message, buttonLabel) {
-        return new Promise(resolve => {
-            const { overlay, card } = qpMakeOverlay("mcAdminPrompt", title, false);
-            overlay._qpCleanup = () => resolve(null);
-            card.innerHTML =
-                `<div class="mc-st-head"><strong>${escapeHtml(title)}</strong><button type="button" class="mc-st-close" data-ad="x" aria-label="Close">✕</button></div>` +
-                `<p class="mc-qp-note">${escapeHtml(message)}</p>` +
-                `<label class="mc-st-label">Admin code<input class="mc-st-select" id="mcAdPrompt" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></label>` +
-                `<button type="button" class="mc-st-btn" data-ad="ok">${escapeHtml(buttonLabel || "Continue")}</button>`;
-            const input = card.querySelector("#mcAdPrompt");
-            const done = value => { resolve(value); qpCloseOverlay("mcAdminPrompt"); };
-            card.addEventListener("click", e => {
-                const b = e.target.closest("[data-ad]");
-                if (!b) return;
-                if (b.getAttribute("data-ad") === "x") done(null);
-                else done(input.value.trim() || null);
-            });
-            input.addEventListener("keydown", e => { if (e.key === "Enter") done(input.value.trim() || null); });
-            setTimeout(() => input.focus(), 50);
-        });
-    }
-
-    function mcAnnounceAdmin(typedCodeMode) {
-        mcSay(
-            `<p><strong>Admin mode is on.</strong> It locks by itself after 15 minutes without use.</p>` +
-            `<p>Teach me by typing:</p><ul>` +
-            `<li><strong>teach</strong> - I'll ask for the answer to the last question I couldn't answer</li>` +
-            `<li><strong>teach: question =&gt; answer</strong></li>` +
-            `<li><strong>when someone asks X, say Y</strong></li>` +
-            `<li><strong>list taught</strong>, <strong>forget 2</strong>, <strong>forget last</strong></li>` +
-            `<li><strong>lock</strong> - leave admin mode</li></ul>` +
-            (typedCodeMode ? `<p><em>This browser can't keep the code behind Face ID, so you'll type the admin code each time you unlock.</em></p>` : "") +
-            `<button type="button" class="mc-st-btn" data-mc-admin="papers">Open question papers</button>`
-        );
-    }
-
-    async function mcAdminUnlock() {
-        const rec = mcDeviceRec();
-        if (!rec) { mcSetupDialog(); return false; }
-        try {
-            const res = await mcPasskeyGet(rec.id, rec.prfSalt ? mcB64u.dec(rec.prfSalt) : null);
-            let secret = "";
-            if (rec.ct) {
-                if (!res.prf) throw new Error("Your device did not release the key. Type /admin reset, then set admin up again.");
-                try { secret = await mcDecrypt(res.prf, rec); }
-                catch (e) { throw new Error("Could not open the stored code. Type /admin reset, then set admin up again."); }
-            } else {
-                secret = await mcPrompt("Admin code", "Face ID accepted. Now type your admin code.", "Unlock");
-                if (!secret) return false;
-                if (!(await mcVerifyCode(secret))) throw new Error("That admin code was not accepted.");
-            }
-            mcSessionStart(secret);
-            mcAnnounceAdmin(!rec.ct);
-            mcTaughtRefresh(true);
-            return true;
-        } catch (e) {
-            mcSay(`<p>${escapeHtml(mcAuthError(e))}</p>`);
-            return false;
-        }
-    }
-
-    function mcSetupDialog() {
-        if (!mcWebAuthnReady()) { mcSay(`<p>${escapeHtml(mcAuthError(null))}</p>`); return; }
-
-        const { card } = qpMakeOverlay("mcAdminSetup", "Admin setup", false);
-        const cloud = qpCloudOn();
-        const createBtn = `<button type="button" class="mc-st-btn" data-ad="create">Create Face ID / passcode lock</button>`;
-        let code = cloud ? "" : mcB64u.enc(crypto.getRandomValues(new Uint8Array(24)));
-        let made = null;
-
-        card.innerHTML =
-            `<div class="mc-st-head"><strong>Set up admin on this device</strong><button type="button" class="mc-st-close" data-ad="x" aria-label="Close">✕</button></div>` +
-            `<p class="mc-qp-note">This ties admin to <strong>this phone's Face ID, fingerprint or screen-lock passcode</strong>. Afterwards, admin only opens when your face or passcode says so.</p>` +
-            (cloud
-                ? `<div id="mcAdWrap"><label class="mc-st-label">Admin code (needed one time only)<input class="mc-st-select" id="mcAdCode" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></label>` +
-                  `<button type="button" class="mc-st-btn" data-ad="check">Check code</button></div>`
-                : "") +
-            `<div class="mc-qp-status" id="mcAdStatus" role="status"></div>` +
-            `<div id="mcAdNext">${cloud ? "" : createBtn}</div>`;
-
-        const status = card.querySelector("#mcAdStatus");
-        const next = card.querySelector("#mcAdNext");
-        const say = (msg, bad) => { status.textContent = msg; status.className = "mc-qp-status" + (bad ? " bad" : ""); };
-
-        card.addEventListener("click", async e => {
-            const b = e.target.closest("[data-ad]");
-            if (!b) return;
-            const act = b.getAttribute("data-ad");
-
-            if (act === "x") { qpCloseOverlay("mcAdminSetup"); return; }
-
-            if (act === "check") {
-                const field = card.querySelector("#mcAdCode");
-                const typed = field.value.trim();
-                if (!typed) { say("Type the admin code first.", true); return; }
-                b.disabled = true;
-                say("Checking…");
-                try {
-                    if (!(await mcVerifyCode(typed))) { say("That code was not accepted.", true); b.disabled = false; return; }
-                } catch (err) { say(qpFriendlyError(err), true); b.disabled = false; return; }
-                code = typed;
-                field.value = "";
-                card.querySelector("#mcAdWrap").style.display = "none";
-                say("Code accepted.");
-                next.innerHTML = createBtn;
-            }
-
-            else if (act === "create") {
-                b.disabled = true;
-                try {
-                    made = await mcPasskeyCreate();
-                    say("Passkey created. One more tap to lock the code inside it.");
-                    next.innerHTML = `<button type="button" class="mc-st-btn" data-ad="confirm">Confirm with Face ID / passcode</button>`;
-                } catch (err) { say(mcAuthError(err), true); b.disabled = false; }
-            }
-
-            else if (act === "confirm") {
-                b.disabled = true;
-                try {
-                    const salt = crypto.getRandomValues(new Uint8Array(32));
-                    const res = await mcPasskeyGet(made.id, salt);
-                    let rec = { v: 1, id: made.id };
-                    if (res.prf) rec = Object.assign(rec, { prfSalt: mcB64u.enc(salt) }, await mcEncrypt(res.prf, code));
-                    localStorage.setItem(MC_DEV_KEY, JSON.stringify(rec));
-                    qpCloseOverlay("mcAdminSetup");
-                    mcSessionStart(code);
-                    mcAnnounceAdmin(!res.prf);
-                    mcTaughtRefresh(true);
-                } catch (err) { say(mcAuthError(err), true); b.disabled = false; }
-            }
-        });
-    }
-
-    function mcAdminReset() {
-        try { localStorage.removeItem(MC_DEV_KEY); } catch (e) { /* ignore */ }
-        mcSessionEnd("");
-        mcSay(`<p>Admin has been removed from this device. Type <strong>/admin</strong> to set it up again.</p>`);
-    }
-
-    /* typed in the chat box; never shown as a chat message */
-    function mcAdminSilent(text) {
-        const t = String(text || "").trim().toLowerCase();
-        if (mcApiSilent(t)) return true;
-        if (t === "/admin") {
-            if (mcSession.active) { mcSessionTouch(); mcAnnounceAdmin(false); }
-            else if (!mcDeviceRec()) mcSetupDialog();
-            else mcAdminUnlock();
-            return true;
-        }
-        if (t === "/admin reset") { mcAdminReset(); return true; }
-        if (t === "/lock" || t === "/admin lock" || (mcSession.active && t === "lock")) {
-            if (mcSession.active) mcSessionEnd("Admin mode locked.");
-            return true;
-        }
-        return false;
-    }
-
-    chatArea.addEventListener("click", e => {
-        const b = e.target.closest("[data-mc-admin]");
-        if (!b) return;
-        if (b.getAttribute("data-mc-admin") === "papers") {
-            if (mcSession.active) { mcSessionTouch(); mcOpenAdminPanel(); }
-            else mcSay(`<p>Admin is locked. Type <strong>/admin</strong> and use Face ID or your passcode.</p>`);
-        }
-    });
-
-
-    /* ---------- taught knowledge: storage ----------
-
-       Shared copy: the whole taught list is saved as ONE hidden file in
-       the same place as the question papers (id starts with __taught__).
-       Each save uploads a new version, then removes the old ones. The
-       papers list hides these files, so learners never see them.
-       Nothing new is needed in Supabase.                                */
-
     const MC_TAUGHT_PREFIX = "__taught__";
     const MC_TAUGHT_VER = "mastercommerceTaughtVersion";
-    const MC_TAUGHT_DIRTY = "mastercommerceTaughtDirty";
+
+    const mcSay = html => addMessage(html, "assistant");
+
+    /* remove the Face ID / passcode records older versions saved on this device */
+    try {
+        localStorage.removeItem("mastercommerceAdminDevice");
+        localStorage.removeItem("mastercommerceApiAdminDevice");
+    } catch (e) { /* storage blocked */ }
 
     function mcTaughtLoad() {
         try {
@@ -16467,8 +15711,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
     let mcTaught = mcTaughtLoad();
     let mcTaughtFetchedAt = 0;
-    let mcPublishChain = Promise.resolve();
-
     const mcLs = {
         get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
         set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } },
@@ -16482,41 +15724,12 @@ document.addEventListener("DOMContentLoaded", () => {
     const mcTaughtSorted = () => mcTaught.slice().sort((a, b) => (b.added || 0) - (a.added || 0));
     const mcIsTaughtMeta = m => String(m && m.id).indexOf(MC_TAUGHT_PREFIX) === 0;
 
-    /* uploads the current list as a new hidden version, then removes older ones */
-    function mcTaughtPublish() {
-        mcPublishChain = mcPublishChain.catch(() => {}).then(async () => {
-            const json = JSON.stringify(mcTaught.map(e => ({ id: e.id, q: e.q, a: e.a, added: e.added })));
-            const data = new TextEncoder().encode(json).buffer;
-            const added = Date.now();
-            const meta = {
-                id: MC_TAUGHT_PREFIX + added.toString(36), title: "taught", subject: "", type: "data",
-                grade: "", year: "", name: "taught.json", mime: "application/json", size: data.byteLength, added
-            };
-            await qpCloudPut(meta, data);
-            mcLs.set(MC_TAUGHT_VER, meta.id);
-            mcLs.del(MC_TAUGHT_DIRTY);
-            try {
-                const all = await qpCloudAll();
-                for (const m of all.filter(mcIsTaughtMeta)) {
-                    if (m.id === meta.id) continue;
-                    try { await qpRpc("paper_delete", { p_code: mcAdminSecret(), p_id: m.id }); await qpLocalDelete(m.id); } catch (e) { /* tidy-up only */ }
-                }
-            } catch (e) { /* tidy-up only */ }
-        });
-        return mcPublishChain;
-    }
-
     /* pulls the shared list so every learner gets what was taught */
     async function mcTaughtRefresh(force) {
         if (!qpCloudOn()) return;
         if (!force && Date.now() - mcTaughtFetchedAt < 2 * 60 * 1000) return;
         mcTaughtFetchedAt = Date.now();
 
-        /* something taught here could not be shared yet: that copy is the newest */
-        if (mcLs.get(MC_TAUGHT_DIRTY)) {
-            if (mcSession.active) mcTaughtPublish().catch(() => {});
-            return;
-        }
         try {
             const metas = (await qpCloudAll()).filter(mcIsTaughtMeta).sort((a, b) => (b.added || 0) - (a.added || 0));
             if (!metas.length || metas[0].id === mcLs.get(MC_TAUGHT_VER)) return;
@@ -16528,13 +15741,6 @@ document.addEventListener("DOMContentLoaded", () => {
             mcLs.set(MC_TAUGHT_VER, metas[0].id);
         } catch (e) { /* offline: keep the saved copy */ }
     }
-
-    function mcTeachError(e) {
-        if (e && e.locked) return e.message;
-        if (e && e.badCode) return "The server rejected the admin code. If you changed it, type /admin reset and set up again.";
-        return (e && e.message) || "Something went wrong.";
-    }
-
 
     /* ---------- taught knowledge: matching ---------- */
 
@@ -16579,407 +15785,34 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
 
-    /* ---------- taught knowledge: teaching commands ---------- */
-
-    async function mcTaughtSave(q, a) {
-        q = String(q || "").trim().replace(/\s+/g, " ").slice(0, 300);
-        a = String(a || "").trim().slice(0, 4000);
-        if (!q || !a) return `<p>I need both a question and an answer.</p>`;
-
-        const flat = normalizeText(q);
-        let entry = mcTaught.find(e => normalizeText(e.q) === flat);
-        const updated = !!entry;
-        if (entry) { entry.q = q; entry.a = a; entry.added = Date.now(); delete entry._t; }
-        else {
-            entry = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), q, a, added: Date.now() };
-            mcTaught.push(entry);
-        }
-        mcTaughtPersist();
-        if (mcLast.q && normalizeText(mcLast.q) === flat) mcLast.q = "";
-
-        const recap = `<p><strong>Q:</strong> ${escapeHtml(mcTrim(q, 140))}</p><p><strong>A:</strong> ${escapeHtml(mcTrim(a, 220))}</p>`;
-        if (!qpCloudOn()) {
-            return `<p>${updated ? "Updated." : "Learned."} Shared storage isn't set up, so only this device will use it.</p>` + recap;
-        }
-        mcLs.set(MC_TAUGHT_DIRTY, "1");
-        try {
-            await mcTaughtPublish();
-            return `<p>${updated ? "Updated." : "Learned."} Every learner who asks this will now get your answer.</p>` + recap;
-        } catch (e) {
-            return `<p>Saved on this phone, but I couldn't share it with learners yet: ${escapeHtml(mcTeachError(e))}</p><p>I'll try again next time you unlock admin.</p>` + recap;
-        }
-    }
-
-    async function mcTaughtRemove(entry) {
-        mcTaught = mcTaught.filter(e => e.id !== entry.id);
-        mcTaughtPersist();
-        const what = `<strong>${escapeHtml(mcTrim(entry.q, 100))}</strong>`;
-        if (!qpCloudOn()) return `<p>Forgotten: ${what}</p>`;
-        mcLs.set(MC_TAUGHT_DIRTY, "1");
-        try { await mcTaughtPublish(); }
-        catch (e) { return `<p>Removed ${what} here, but learners still see it until it is shared: ${escapeHtml(mcTeachError(e))}</p>`; }
-        return `<p>Forgotten: ${what}</p>`;
-    }
-
-    function mcTaughtListHtml() {
-        const rows = mcTaughtSorted();
-        if (!rows.length) return `<p>I haven't been taught anything yet. Say <strong>teach</strong> to start.</p>`;
-        return `<p>I've been taught ${rows.length} thing${rows.length === 1 ? "" : "s"}:</p><ol>` +
-            rows.map(e => `<li><strong>${escapeHtml(mcTrim(e.q, 90))}</strong> - ${escapeHtml(mcTrim(e.a, 90))}</li>`).join("") +
-            `</ol><p>Say <strong>forget 2</strong> to remove one.</p>`;
-    }
-
-    function mcLastFailed() {
-        return mcLast.q && Date.now() - mcLast.at < 30 * 60 * 1000 ? mcLast.q : "";
-    }
-
-    /* returns null (not an admin command), an html string, or a Promise of html */
-    function mcAdminHandle(raw) {
-        const text = String(raw || "").trim();
-        const low = text.toLowerCase().replace(/[.!]+$/, "");
-
-        if (!mcSession.active) {
-            if (/^(teach|learn)\b.+(=>|->|\|)/i.test(text)) {
-                return `<p>Admin mode is locked. Type <strong>/admin</strong> and use Face ID or your passcode first.</p>`;
-            }
-            return null;
-        }
-        mcSessionTouch();
-
-        /* a teaching conversation is in progress */
-        if (mcFlow) {
-            if (/^(cancel|stop|never ?mind|forget it|exit)$/.test(low)) { mcFlow = null; return `<p>Okay, cancelled.</p>`; }
-            if (mcFlow.step === "question") {
-                mcFlow = { step: "answer", q: text };
-                return `<p>Got the question. What's the correct answer? (Say <strong>cancel</strong> to stop.)</p>`;
-            }
-            const q = mcFlow.q;
-            mcFlow = null;
-            return mcTaughtSave(q, text);
-        }
-
-        if (/^(lock|exit admin|log ?out|admin off|leave admin)$/.test(low)) {
-            mcSessionEnd("");
-            return `<p>Admin mode locked.</p>`;
-        }
-
-        if (/^(admin )?help$/.test(low)) {
-            return `<p>Say <strong>teach</strong>, <strong>teach: question =&gt; answer</strong>, <strong>list taught</strong>, <strong>forget 2</strong>, <strong>forget last</strong> or <strong>lock</strong>.</p>`;
-        }
-
-        if (/^(list|show) (what (i|you) (taught|learned|learnt)|taught|lessons|learned|learnt|knowledge|taught knowledge)$|^what have you (learned|learnt)$/.test(low)) {
-            return mcTaughtListHtml();
-        }
-
-        /* forget ... */
-        let m = low.match(/^(?:forget|delete|remove)\s+(?:taught\s+)?(?:#|number\s+|no\.?\s*)?(\d+)$/);
-        if (m) {
-            const entry = mcTaughtSorted()[parseInt(m[1], 10) - 1];
-            return entry ? mcTaughtRemove(entry) : `<p>There's no number ${escapeHtml(m[1])} in my list. Say <strong>list taught</strong> to see it.</p>`;
-        }
-        if (/^(?:forget|delete|remove)\s+(?:last|that|it|the last (?:one|thing))$/.test(low)) {
-            const entry = mcTaughtSorted()[0];
-            return entry ? mcTaughtRemove(entry) : `<p>I haven't been taught anything yet.</p>`;
-        }
-        m = text.match(/^(?:forget|delete|remove)\s*:?\s+(.+)$/i);
-        if (m) {
-            const hit = mcTaughtFind(m[1]);
-            return hit && hit.score >= MC_TAUGHT_SOFT ? mcTaughtRemove(hit.entry) : `<p>I couldn't find that in what I've been taught. Say <strong>list taught</strong> to see it.</p>`;
-        }
-
-        /* teach: question => answer */
-        m = text.match(/^(?:teach|learn|remember)(?:\s+me)?\s*[:\-]?\s*([\s\S]+?)\s*(?:=>|->|\|)\s*([\s\S]+)$/i);
-        if (m) return mcTaughtSave(m[1], m[2]);
-
-        /* when someone asks X, say Y */
-        m = text.match(/^(?:if|when)\s+(?:someone|anyone|a learner|a student|they|users?|people|learners|students)\s+asks?\s+(?:me\s+)?(?:about\s+)?([\s\S]+?)[,;:]?\s+(?:then\s+)?(?:say|answer|reply|respond|tell them|the answer is)(?:\s+with)?\s*[:,]?\s+([\s\S]+)$/i);
-        if (m) return mcTaughtSave(m[1], m[2]);
-
-        /* the answer to X is Y */
-        m = text.match(/^(?:the\s+)?answer\s+(?:to|for)\s+([\s\S]+?)\s+is\s*:?\s*([\s\S]+)$/i);
-        if (m) return mcTaughtSave(m[1], m[2]);
-
-        /* the answer is Y   (for the last question I failed) */
-        m = text.match(/^(?:the\s+)?(?:correct\s+)?answer\s*(?:is|:)\s*([\s\S]+)$/i);
-        if (m) {
-            const q = mcLastFailed();
-            return q ? mcTaughtSave(q, m[1]) : `<p>I don't have a failed question to attach that to. Use <strong>teach: question =&gt; answer</strong>.</p>`;
-        }
-
-        /* teach (on its own) */
-        if (/^(teach|learn)( me| this| that| this one| it)?$/.test(low)) {
-            const q = mcLastFailed();
-            if (q) {
-                mcFlow = { step: "answer", q };
-                return `<p>The last question I couldn't answer was:</p><p><strong>${escapeHtml(mcTrim(q, 200))}</strong></p><p>What's the correct answer? (Say <strong>cancel</strong> to stop.)</p>`;
-            }
-            mcFlow = { step: "question" };
-            return `<p>Okay - what question should I learn? (Say <strong>cancel</strong> to stop.)</p>`;
-        }
-
-        return null;
-    }
-
     function mcLooksUnanswered(html) {
         return /could not find|I don't have that one in my study notes|I'm not 100% sure what you meant|A thi athu/i.test(String(html));
     }
 
-    const mcCommandish = /^(teach|learn|remember|forget|delete|remove|lock|cancel|list|show|help|the answer|answer)\b/i;
-
-
-    /* ---------- the outer layer: admin commands, then taught answers ---------- */
-
-    const mcOwnerPrevGenerate = generateAnswer;
+    const mcPrevGenerate = generateAnswer;
 
     generateAnswer = function (question) {
         const raw = String(question == null ? "" : question);
-
-        const admin = mcAdminHandle(raw);
-        if (admin !== null) return admin;
-
         const hit = mcTaughtFind(raw);
         if (hit && hit.score >= MC_TAUGHT_STRONG) return mcFormatTaught(hit.entry.a);
 
-        let html = mcOwnerPrevGenerate(raw);
-        if (typeof html !== "string") return html;
-
-        if (mcLooksUnanswered(html)) {
-            if (hit && hit.score >= MC_TAUGHT_SOFT) return mcFormatTaught(hit.entry.a);
-            if (raw.trim().length > 2 && !mcCommandish.test(raw.trim())) {
-                mcLast.q = raw.trim();
-                mcLast.at = Date.now();
-                if (mcSession.active) {
-                    html += `<p><em>I couldn't answer that. Say <strong>teach</strong> and tell me the answer, and I'll remember it.</em></p>`;
-                }
-            }
-        }
+        const html = mcPrevGenerate(raw);
+        if (hit && hit.score >= MC_TAUGHT_SOFT && typeof html === "string" && mcLooksUnanswered(html)) return mcFormatTaught(hit.entry.a);
         return html;
     };
 
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) mcTaughtRefresh(false); });
     mcTaughtRefresh(true);
 
-    if (typeof window !== "undefined") {
-        window.MC_TAUGHT = { list: () => mcTaughtSorted().map(e => ({ q: e.q, a: e.a })) };
-    }
+    window.MC_TAUGHT = { list: () => mcTaughtSorted().map(e => ({ q: e.q, a: e.a })) };
 
-    /* =========================================================
-       END OF OWNER ADMIN + TEACHING
-    ========================================================= */
 
 
     /* =========================================================
-       /admin2 - OWNER API SETTINGS (separate from /admin)
-
-       - Type /admin2 in the chat. It unlocks with your Face ID /
-         fingerprint / screen lock (once set up on this device) or
-         with your owner passphrase.
-       - The passphrase is NEVER stored in this file. The server keeps
-         only a scrambled (bcrypt) copy and checks it for every change.
-       - It only opens the API settings. /admin and the question
-         papers are not touched.
-       - Needs mc-api-setup.sql run once in Supabase.
-    ========================================================= */
-
-    const MC_DEV2_KEY = "mastercommerceApiAdminDevice";
-    const MC_API_IDLE_MS = 10 * 60 * 1000;
-    const MC_API_AWAY_MS = 3 * 60 * 1000;
-    const mcApiSession = { active: false, code: "", timer: null, hiddenAt: 0 };
-
-    function mcApiRec() {
-        try { return JSON.parse(localStorage.getItem(MC_DEV2_KEY) || "null"); } catch (e) { return null; }
-    }
-
-    function mcApiCode() {
-        if (!mcApiSession.active) {
-            const err = new Error("API admin is locked. Type /admin2 to unlock.");
-            err.locked = true;
-            throw err;
-        }
-        mcApiTouch();
-        return mcApiSession.code;
-    }
-
-    function mcApiTouch() {
-        clearTimeout(mcApiSession.timer);
-        mcApiSession.timer = setTimeout(() => mcApiEnd("API admin locked after 10 minutes without use."), MC_API_IDLE_MS);
-    }
-
-    function mcApiBadge(on) {
-        let el = document.getElementById("mcApiBadge");
-        if (!on) { if (el) el.remove(); return; }
-        if (el) return;
-        el = document.createElement("button");
-        el.id = "mcApiBadge";
-        el.type = "button";
-        el.textContent = "API admin on · tap to lock";
-        el.style.cssText = "position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:2500;padding:6px 14px;border-radius:999px;border:none;background:#1a56c4;color:#fff;font:600 12px system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.3)";
-        el.addEventListener("click", () => mcApiEnd("API admin locked."));
-        document.body.appendChild(el);
-    }
-
-    function mcApiStart(code) {
-        mcApiSession.active = true;
-        mcApiSession.code = code;
-        mcApiTouch();
-        mcApiBadge(true);
-        mcOwnerMenuButton.hidden = false;
-        mcOwnerMenuButton.style.display = "";
-    }
-
-    function mcApiEnd(message) {
-        const was = mcApiSession.active;
-        clearTimeout(mcApiSession.timer);
-        mcApiSession.active = false;
-        mcApiSession.code = "";
-        mcApiBadge(false);
-        mcOwnerMenuButton.hidden = true;
-        mcOwnerMenuButton.style.display = "none";
-        const panel = document.getElementById("mcApiSettings");
-        if (panel) panel.remove();
-        const usage = document.getElementById("mcUsagePanel");
-        if (usage) usage.remove();
-        qpCloseOverlay("mcApiUnlock");
-        if (was && message) mcSay(`<p>${escapeHtml(message)}</p>`);
-    }
-
-    document.addEventListener("visibilitychange", () => {
-        if (document.hidden) { mcApiSession.hiddenAt = Date.now(); return; }
-        if (mcApiSession.active && mcApiSession.hiddenAt && Date.now() - mcApiSession.hiddenAt > MC_API_AWAY_MS) {
-            mcApiEnd("API admin locked because you were away for a while.");
-        }
-        mcApiSession.hiddenAt = 0;
-    });
-
-    /* "ok" | "bad_code" | "locked" */
-    async function mcApiCheck(code) {
-        if (!mcApiCloudOn()) throw new Error("Shared storage is not set up (MC_CLOUD is empty).");
-        const res = await qpFetch("rpc/mc_api_check", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ p_code: code })
-        }, 15000);
-        return res.json();
-    }
-
-    function mcApiWhy(r) {
-        return r === "locked" ? "Too many wrong attempts. Try again in 15 minutes." : "That passphrase was not accepted.";
-    }
-
-    function mcApiUnlockDialog() {
-        if (!mcApiCloudOn()) { mcSay(`<p>Shared storage is not set up yet, so /admin2 cannot work.</p>`); return; }
-        const rec = mcApiRec();
-        const faceReady = mcWebAuthnReady();
-        const { card } = qpMakeOverlay("mcApiUnlock", "API admin", false);
-        card.innerHTML =
-            `<div class="mc-st-head"><strong>API admin</strong><button type="button" class="mc-st-close" data-a="x" aria-label="Close">✕</button></div>` +
-            (rec && faceReady ? `<button type="button" class="mc-st-btn" data-a="face">Unlock with Face ID / passcode</button><p class="mc-qp-note">or use your passphrase:</p>` : `<p class="mc-qp-note">Type your owner passphrase.</p>`) +
-            `<label class="mc-st-label">Passphrase<input class="mc-st-select" id="mcApiPass" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></label>` +
-            `<button type="button" class="mc-st-btn" data-a="pass">Unlock</button>` +
-            `<div class="mc-qp-status" id="mcApiStatus" role="status"></div>` +
-            `<div id="mcApiNext"></div>`;
-        const status = card.querySelector("#mcApiStatus");
-        const next = card.querySelector("#mcApiNext");
-        const input = card.querySelector("#mcApiPass");
-        const say = (msg, bad) => { status.textContent = msg; status.className = "mc-qp-status" + (bad ? " bad" : ""); };
-        let verified = "";
-        let made = null;
-
-        const open = code => { qpCloseOverlay("mcApiUnlock"); mcApiStart(code); mcOwnerSettings(); };
-
-        const doPass = async btn => {
-            const typed = input.value.trim();
-            if (!typed) { say("Type the passphrase first.", true); return; }
-            btn.disabled = true;
-            say("Checking…");
-            try {
-                const r = await mcApiCheck(typed);
-                if (r !== "ok") { say(mcApiWhy(r), true); btn.disabled = false; return; }
-            } catch (e) { say(qpFriendlyError(e), true); btn.disabled = false; return; }
-            input.value = "";
-            if (!rec && faceReady) {
-                verified = typed;
-                card.querySelector('[data-a="pass"]').style.display = "none";
-                card.querySelector(".mc-st-label").style.display = "none";
-                say("Passphrase accepted. Turn on Face ID for this device?");
-                next.innerHTML = `<button type="button" class="mc-st-btn" data-a="create">Enable Face ID / passcode</button><button type="button" class="mc-st-btn" data-a="skip">Not now</button>`;
-            } else open(typed);
-        };
-
-        card.addEventListener("click", async e => {
-            const b = e.target.closest("[data-a]");
-            if (!b) return;
-            const act = b.getAttribute("data-a");
-            if (act === "x") { qpCloseOverlay("mcApiUnlock"); return; }
-            if (act === "pass") { doPass(b); return; }
-            if (act === "skip") { open(verified); return; }
-
-            if (act === "face") {
-                b.disabled = true;
-                try {
-                    const res = await mcPasskeyGet(rec.id, rec.prfSalt ? mcB64u.dec(rec.prfSalt) : null);
-                    if (!rec.ct || !res.prf) throw new Error("This device did not release the saved passphrase. Type it instead.");
-                    let code = "";
-                    try { code = await mcDecrypt(res.prf, rec); } catch (err) { throw new Error("Could not open the saved passphrase. Type it instead, or type /admin2 reset."); }
-                    say("Checking…");
-                    const r = await mcApiCheck(code);
-                    if (r !== "ok") throw new Error(r === "locked" ? mcApiWhy(r) : "The saved passphrase is no longer valid. Type /admin2 reset, then unlock again.");
-                    open(code);
-                } catch (err) { say(err && err.name ? mcAuthError(err) : (err.message || "Failed."), true); b.disabled = false; }
-            }
-
-            else if (act === "create") {
-                b.disabled = true;
-                try {
-                    made = await mcPasskeyCreate();
-                    say("Passkey created. One more tap to lock the passphrase inside it.");
-                    next.innerHTML = `<button type="button" class="mc-st-btn" data-a="confirm">Confirm with Face ID / passcode</button>`;
-                } catch (err) { say(mcAuthError(err), true); b.disabled = false; }
-            }
-
-            else if (act === "confirm") {
-                b.disabled = true;
-                try {
-                    const salt = crypto.getRandomValues(new Uint8Array(32));
-                    const res = await mcPasskeyGet(made.id, salt);
-                    let r = { v: 1, id: made.id };
-                    if (res.prf) r = Object.assign(r, { prfSalt: mcB64u.enc(salt) }, await mcEncrypt(res.prf, verified));
-                    localStorage.setItem(MC_DEV2_KEY, JSON.stringify(r));
-                    open(verified);
-                } catch (err) { say(mcAuthError(err), true); b.disabled = false; }
-            }
-        });
-        input.addEventListener("keydown", e => { if (e.key === "Enter") doPass(card.querySelector('[data-a="pass"]')); });
-        setTimeout(() => input.focus(), 50);
-    }
-
-    /* typed in the chat box; never shown as a chat message */
-    function mcApiSilent(t) {
-        if (t === "/admin2") {
-            if (mcApiSession.active) { mcApiTouch(); mcOwnerSettings(); }
-            else mcApiUnlockDialog();
-            return true;
-        }
-        if (t === "/admin2 reset") {
-            try { localStorage.removeItem(MC_DEV2_KEY); } catch (e) { /* ignore */ }
-            mcApiEnd("");
-            mcSay(`<p>Face ID was removed from this device for /admin2. Type <strong>/admin2</strong> to set it up again.</p>`);
-            return true;
-        }
-        if (t === "/admin2 lock") {
-            if (mcApiSession.active) mcApiEnd("API admin locked.");
-            return true;
-        }
-        return false;
-    }
-
-
-    /* =========================================================
-       USAGE DASHBOARD  (owner only, opened from /admin2)
-
-       Saves one small record per question: day/time, a random
-       device ID, subject, matched topic, AI or built-in, speed and
-       whether it failed. The question text is NEVER saved.
-       Needs mc-usage-setup.sql run once in Supabase.
+       USAGE LOG (shown on dashboard.html)
+       One small record per question: day/time, a random device ID,
+       subject, matched topic, speed and whether it failed.
+       The question text is NEVER saved.
     ========================================================= */
 
     const MC_DEVICE_KEY = "mastercommerceDeviceId";
@@ -17037,103 +15870,6 @@ document.addEventListener("DOMContentLoaded", () => {
             } catch (e) { /* ignore */ }
         }, 0);
     }
-
-    function mcUsageDashboard() {
-        try { mcApiCode(); } catch (e) { alert("Type /admin2 and unlock first."); return; }
-        const old = document.getElementById("mcUsagePanel");
-        if (old) old.remove();
-
-        const overlay = document.createElement("div");
-        overlay.id = "mcUsagePanel";
-        overlay.className = "mcu-overlay";
-        overlay.innerHTML = `<section class="mcu-card" role="dialog" aria-label="Usage dashboard"><div class="mcu-head"><h2>Usage</h2><button type="button" class="mcu-close" aria-label="Close">✕</button></div><div class="mcu-range" role="group" aria-label="Period"><button type="button" data-days="7">7 days</button><button type="button" data-days="30" class="on">30 days</button><button type="button" data-days="90">90 days</button></div><div id="mcuBody" class="mcu-body">Loading…</div></section>`;
-        document.body.appendChild(overlay);
-        const body = overlay.querySelector("#mcuBody");
-
-        const fmtMs = ms => ms >= 1000 ? (ms / 1000).toFixed(1) + " s" : ms + " ms";
-        const num = n => Number(n || 0).toLocaleString("en-ZA").replace(/ /g, " ");
-
-        const render = (d) => {
-            const t = d.totals || {};
-            if (!t.questions) { body.innerHTML = `<p class="mcu-empty">No questions recorded in this period yet.</p>`; return; }
-
-            /* every day in the period, including quiet ones */
-            const byDay = {};
-            (d.daily || []).forEach(x => { byDay[x.day] = x; });
-            const days = [];
-            const base = Date.now() + 2 * 3600 * 1000;           /* South Africa time (UTC+2) */
-            for (let i = d.days - 1; i >= 0; i--) days.push(new Date(base - i * 86400000).toISOString().slice(0, 10));
-            const max = Math.max(1, ...days.map(k => (byDay[k] ? byDay[k].questions : 0)));
-            const bars = days.map(k => {
-                const v = byDay[k] || { questions: 0, devices: 0 };
-                return `<span class="mcu-bar" title="${k}: ${v.questions} question${v.questions === 1 ? "" : "s"}, ${v.devices} learner${v.devices === 1 ? "" : "s"}"><i style="height:${Math.max(v.questions ? 4 : 1, Math.round(v.questions / max * 100))}%"></i></span>`;
-            }).join("");
-
-            const hours = d.hours || [];
-            const peak = hours.slice().sort((a, b) => b.n - a.n)[0];
-            const pad = h => String(h).padStart(2, "0");
-
-            const subjMax = Math.max(1, ...(d.subjects || []).map(x => x.n));
-            const subjects = (d.subjects || []).map(x => `<div class="mcu-row"><span>${escapeHtml(x.subject)}</span><span class="mcu-meter"><i style="width:${Math.round(x.n / subjMax * 100)}%"></i></span><b>${num(x.n)}</b></div>`).join("");
-            const topics = (d.topics || []).map(x => `<li><span>${escapeHtml(x.topic)}<small> · ${escapeHtml(x.subject)}</small></span><b>${num(x.n)}</b></li>`).join("");
-
-            const merged = {};   /* older records were saved under a provider name; all of those were AI answers */
-            (d.sources || []).forEach(x => {
-                const k = ["ai", "gemini", "groq", "openrouter", "mistral", "openai", "custom"].includes(x.source) ? "AI" : x.source;
-                merged[k] = (merged[k] || 0) + x.n;
-            });
-            const srcTotal = Object.values(merged).reduce((a, n) => a + n, 0) || 1;
-            const srcName = k => k === "built-in" ? "Built-in notes" : k;
-            const sources = Object.entries(merged).map(([k, n]) => `${escapeHtml(srcName(k))} ${Math.round(n / srcTotal * 100)}%`).join(" · ");
-            const errors = (d.errors || []).map(x => `<li><span>${escapeHtml(x.err || "error")}</span><b>${num(x.n)}</b></li>`).join("");
-            const errPct = Math.round((t.errors || 0) / t.questions * 100);
-
-            body.innerHTML =
-                `<div class="mcu-tiles">` +
-                `<div class="mcu-tile"><b>${num(t.questions)}</b><span>Questions</span></div>` +
-                `<div class="mcu-tile"><b>${num((d.today || {}).questions)}</b><span>Today</span></div>` +
-                `<div class="mcu-tile"><b>${num(t.devices)}</b><span>Learners</span></div>` +
-                `<div class="mcu-tile"><b>${fmtMs(t.avg_ms || 0)}</b><span>Avg speed</span></div>` +
-                `<div class="mcu-tile${t.errors ? " warn" : ""}"><b>${num(t.errors)}</b><span>Errors (${errPct}%)</span></div>` +
-                `<div class="mcu-tile"><b>${Math.round(t.questions / d.days * 10) / 10}</b><span>Per day</span></div>` +
-                `</div>` +
-                `<h3>Questions per day</h3><div class="mcu-bars">${bars}</div><div class="mcu-axis"><span>${days[0]}</span><span>${days[days.length - 1]}</span></div>` +
-                (peak ? `<p class="mcu-note">Busiest time: <b>${pad(peak.hour)}:00 to ${pad((peak.hour + 1) % 24)}:00</b> (South African time)</p>` : "") +
-                `<h3>Subjects</h3>${subjects || `<p class="mcu-empty">None yet.</p>`}` +
-                `<h3>Most asked topics</h3>${topics ? `<ol class="mcu-list">${topics}</ol>` : `<p class="mcu-empty">Topics appear once learners ask about stored topics.</p>`}` +
-                `<h3>Answered by</h3><p class="mcu-note">${sources || "-"}</p>` +
-                (errors ? `<h3>Errors</h3><ul class="mcu-list">${errors}</ul>` : "") +
-                `<p class="mcu-foot">Learners are counted by a random device ID. Question text is never saved.</p>`;
-        };
-
-        const load = async days => {
-            body.textContent = "Loading…";
-            try {
-                const res = await qpFetch("rpc/mc_usage_report", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ p_code: mcApiCode(), p_days: days })
-                }, 20000);
-                const d = await res.json();
-                if (d.status === "locked") throw new Error("Too many wrong attempts. Try again in 15 minutes.");
-                if (d.status !== "ok") throw new Error("The passphrase was rejected. Type /admin2 and unlock again.");
-                render(d);
-            } catch (e) {
-                body.innerHTML = `<p class="mcu-empty">${escapeHtml(e.missing ? "The usage tables were not found. Run mc-usage-setup.sql in Supabase once." : qpFriendlyError(e))}</p>`;
-            }
-        };
-
-        overlay.querySelector(".mcu-range").addEventListener("click", e => {
-            const b = e.target.closest("button[data-days]");
-            if (!b) return;
-            overlay.querySelectorAll(".mcu-range button").forEach(x => x.classList.toggle("on", x === b));
-            load(Number(b.dataset.days));
-        });
-        overlay.querySelector(".mcu-close").onclick = () => overlay.remove();
-        overlay.addEventListener("click", e => { if (e.target === overlay) overlay.remove(); });
-        load(30);
-    }
-
 
     /* =========================================================
        VOICE: speak a question (mic button) and listen to answers
