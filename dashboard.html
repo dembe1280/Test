@@ -21,7 +21,7 @@ input,textarea{font:inherit;font-size:16px;width:100%;padding:11px;margin:4px 0 
 .head{display:flex;gap:8px;align-items:center;color:var(--mute)}.num{display:block;font-size:26px;font-weight:700;margin-top:8px;font-variant-numeric:tabular-nums}
 .spark{width:100%;height:34px;stroke:var(--up)}.spark.bad{stroke:var(--down)}
 .event{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.event.bad{color:var(--down)}.event small{margin-left:auto;color:var(--mute);white-space:nowrap}
-.card small{color:var(--mute)}.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}a{color:var(--text)}#msg{color:var(--mute);min-height:20px}[hidden]{display:none!important}
+.card small{color:var(--mute)}.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}a{color:var(--text)}summary{cursor:pointer;font-weight:700;padding:4px 0}details[open] summary{margin-bottom:12px}label{color:var(--mute)}.thumb{display:block;max-width:180px;max-height:180px;margin:6px 0;border-radius:8px;background:#fff}.savebar{position:sticky;bottom:0;padding:10px 0;background:var(--bg)}#msg{color:var(--mute);min-height:20px}[hidden]{display:none!important}
 </style></head><body>
 <header><img src="icon.PNG" alt="">Mastercommerce<div id="live"><span id="clock"></span></div></header>
 <nav id="nav" hidden></nav>
@@ -111,10 +111,47 @@ c.append(el("b",p.title||"Untitled"),el("div",[p.subject,p.grade,p.year,p.sessio
 row.append(btn("Edit",async()=>{const field=(prompt("Which to change? title, subject, grade, year, session, paper_no or language","title")||"").trim();if(!field)return;const value=prompt("New "+field,p[field]||"");if(value===null)return;await owner("paper_update",{id:p.id,field,value});await load()}),
 btn("Delete",async()=>{if(!confirm("Permanently delete “"+p.title+"”? This cannot be undone."))return;await owner("paper_delete",{id:p.id});await load()}));c.append(row);return c}))};
 search.onkeydown=e=>{if(e.key==="Enter")btnSearch.click()};const btnSearch=btn("Search",load,"main");view(uploader(load),el("h2","Past papers"),search,btnSearch,out);await load()},
+async Company(){const mine=turn;
+const res=await owner("company_get"),saved=(res&&res.data)||{};
+const html=await (await fetch("company.html",{cache:"no-store"})).text(),doc=new DOMParser().parseFromString(html,"text/html");
+if(mine!==turn)return;
+const data={text:{},img:{},link:{},lists:{},hidden:{},...saved};for(const k of ["text","img","link","lists","hidden"])data[k]={...(saved[k]||{})};
+const all=(s,r=doc)=>[...r.querySelectorAll(s)],nameOf=k=>(k[0].toUpperCase()+k.slice(1)).replace(/_/g," ");
+const put=(obj,k,v,def)=>{if(JSON.stringify(v)===JSON.stringify(def))delete obj[k];else obj[k]=v};
+const area=(box,label,val,on,rows)=>{const i=el(rows===1?"input":"textarea");if(rows>1)i.rows=rows;i.value=val;i.oninput=()=>on(i.value);box.append(el("label",label),i);return i};
+async function upload(file){if(!/^image\//.test(file.type))throw Error("Choose a picture.");
+const bmp=await createImageBitmap(file),scale=Math.min(1,1600/Math.max(bmp.width,bmp.height)),c=document.createElement("canvas");c.width=Math.round(bmp.width*scale);c.height=Math.round(bmp.height*scale);c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);
+const enc=t=>new Promise(ok=>c.toBlob(ok,t,.85));let blob=await enc("image/webp");if(blob.type!=="image/webp")blob=await enc(file.type==="image/png"?"image/png":"image/jpeg");if(blob.size>3*1024*1024)blob=await enc("image/jpeg");
+return (await owner("company_image",{mime:blob.type,data:await toB64(blob)})).url}
+const chooser=(multiple,done)=>{const f=el("input");f.type="file";f.accept="image/*";f.multiple=multiple;f.onchange=async()=>{try{for(const x of f.files){say("Uploading "+x.name+"…");done(await upload(x))}say("Picture added. Press Save to publish it.")}catch(e){say(e.message)}f.value=""};return f};
+const section=(title,open)=>{const s=el("details",null,"card");s.open=!!open;s.append(el("summary",title));view(s);return s};
+view(el("h2","Company page"),el("p","Open a section, make your changes, then press Save. Nothing changes on the site until you save."));
+const link=el("a","View the company page");link.href="company.html";link.target="_blank";view(link);
+const links=section("Links");for(const [k,label] of [["web","Web app link"],["whatsapp","WhatsApp link"],["email","Email link (mailto:)"],["instagram","Instagram link"],["privacy","Privacy page link"],["terms","Terms page link"]]){const def=doc.querySelector('a[data-link="'+k+'"]').getAttribute("href");area(links,label,data.link[k]||def,v=>put(data.link,k,v.trim()||def,def),1)}
+const seo=section("Browser tab and search description");area(seo,"Page title",data.title||doc.title,v=>data.title=v===doc.title?"":v,1);const dd=doc.querySelector("meta[name=description]").content;area(seo,"Description",data.description||dd,v=>data.description=v===dd?"":v,3);
+function listEditor(box,node){const k=node.dataset.list;
+if(k==="features"||k==="more_subjects"||k==="moving_words"){const def=k==="moving_words"?["Understand | ask anything","Practise | in your language","Excel | school to university"]:all("li",node).map(x=>x.textContent);
+area(box,nameOf(k)+(k==="moving_words"?" (one per line: big word | small label)":" (one per line)"),(data.lists[k]||def).join("\n"),v=>put(data.lists,k,v.split("\n").map(x=>x.trim()).filter(Boolean),def),8);return}
+const gallery=k==="gallery",def=gallery?[]:all("article",node).map(a=>({icon:a.querySelector("b").textContent,title:a.querySelector("h3").textContent,text:a.querySelector("p").textContent}));
+const items=JSON.parse(JSON.stringify(data.lists[k]||def)),wrap=el("div"),changed=()=>put(data.lists,k,items,def);
+const draw=()=>wrap.replaceChildren(...items.map((it,n)=>{const c=el("div",null,"card"),row=el("div",null,"row");
+if(gallery){const i=el("img",null,"thumb");i.src=it.url;c.append(i);area(c,"Caption",it.caption||"",v=>{it.caption=v;changed()},1)}else for(const f of ["icon","title","text"])area(c,nameOf(f),it[f],v=>{it[f]=v;changed()},1);
+if(n)row.append(btn("Move up",async()=>{items.splice(n-1,0,...items.splice(n,1));changed();draw()}));
+row.append(btn("Remove",async()=>{items.splice(n,1);changed();draw()}));c.append(row);return c}));
+box.append(el("h2",gallery?"Pictures":"Subject cards"),wrap,gallery?chooser(true,url=>{items.push({url,caption:""});changed();draw()}):btn("Add subject card",async()=>{items.push({icon:"★",title:"New subject",text:""});changed();draw()}));draw()}
+for(const s of all("[data-s]",doc.body)){const name=s.dataset.s,box=section(name,name==="Founder");
+if(s.hasAttribute("data-hide")){const l=el("label"),c=el("input");c.type="checkbox";c.style.width="auto";c.checked=!data.hidden[name];c.onchange=()=>{if(c.checked)delete data.hidden[name];else data.hidden[name]=true};l.append(c," Show this section");box.append(l,el("br"))}
+for(const n of all("[data-t],img[data-img],[data-list]",s)){
+if(n.dataset.list){listEditor(box,n);continue}
+if(n.dataset.img){const k=n.dataset.img,def=n.getAttribute("src"),img=el("img",null,"thumb"),show_=()=>img.src=data.img[k]||def;show_();
+box.append(el("label",nameOf(k)),img,chooser(false,url=>{data.img[k]=url;show_()}),btn("Use original picture",async()=>{delete data.img[k];show_()}),el("br"));continue}
+const k=n.dataset.t,def="multi" in n.dataset?all("p",n).map(p=>p.textContent).join("\n\n"):n.textContent,val=data.text[k]??def;
+area(box,nameOf(k)+("multi" in n.dataset?" (leave an empty line between paragraphs)":""),val,v=>put(data.text,k,v,def),"multi" in n.dataset?10:val.length>60?3:1)}}
+const bar=el("div",null,"savebar");bar.append(btn("Save company page",async()=>{await owner("company_save",{data});say("Saved. The company page is updated.");alert("Saved. The company page is updated.")},"main"));view(bar)},
 async Bot(){const p=await owner("bot_get");if(!p)return say("No personality row found.");const t=el("textarea"),on=el("input");t.rows=10;t.value=p.personality||"";on.type="checkbox";on.checked=p.enabled;on.style.width="auto";
 const l=el("label");l.append(on," Personality switched on");view(el("h2","Bot personality"),t,l,el("br"),btn("Save",async()=>{await owner("bot_update",{personality:t.value,enabled:on.checked});say("Saved.")},"main"))}
 };
-const P={Home:"M3 11l9-8 9 8M5 10v10h14V10",Prices:"M3 12V3h9l9 9-9 9zM7.5 7.5h.01",WhatsApp:"M21 12a9 9 0 0 1-13 8l-5 1 1.5-4.5A9 9 0 1 1 21 12z",Users:"M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 7M22 21a7 7 0 0 0-4-6",Reports:"M5 21V10M12 21V3M19 21v-7",Bugs:"M8 8a4 4 0 0 1 8 0v7a4 4 0 0 1-8 0zM3 9l5 2M21 9l-5 2M3 19l5-3M21 19l-5-3",Errors:"M12 3L2 20h20zM12 10v4M12 17h.01",Learning:"M2 9l10-5 10 5-10 5zM6 11v5c3 3 9 3 12 0v-5",Questions:"M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2M12 17h.01",Activity:"M3 12h4l3-8 4 16 3-8h4",Messages:"M4 4h16v13H9l-5 4z",Bursaries:"M2 9l10-5 10 5-10 5zM6 11v5c3 3 9 3 12 0v-5",Flags:"M5 22V4h12l-2 4 2 4H5",Papers:"M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8",Bot:"M5 8h14v12H5zM12 8V4M9 13h.01M15 13h.01",Premium:"M3 8l4 4 5-7 5 7 4-4-2 11H5z",Theme:"M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z",Out:"M10 4H4v16h6M15 8l5 4-5 4M20 12H9"};
+const P={Home:"M3 11l9-8 9 8M5 10v10h14V10",Prices:"M3 12V3h9l9 9-9 9zM7.5 7.5h.01",WhatsApp:"M21 12a9 9 0 0 1-13 8l-5 1 1.5-4.5A9 9 0 1 1 21 12z",Users:"M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 7M22 21a7 7 0 0 0-4-6",Reports:"M5 21V10M12 21V3M19 21v-7",Bugs:"M8 8a4 4 0 0 1 8 0v7a4 4 0 0 1-8 0zM3 9l5 2M21 9l-5 2M3 19l5-3M21 19l-5-3",Errors:"M12 3L2 20h20zM12 10v4M12 17h.01",Learning:"M2 9l10-5 10 5-10 5zM6 11v5c3 3 9 3 12 0v-5",Questions:"M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2M12 17h.01",Activity:"M3 12h4l3-8 4 16 3-8h4",Messages:"M4 4h16v13H9l-5 4z",Bursaries:"M2 9l10-5 10 5-10 5zM6 11v5c3 3 9 3 12 0v-5",Flags:"M5 22V4h12l-2 4 2 4H5",Papers:"M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8",Company:"M4 21V4h11v17M15 9h5v12M2 21h20M8 8h3M8 12h3M8 16h3",Bot:"M5 8h14v12H5zM12 8V4M9 13h.01M15 13h.01",Premium:"M3 8l4 4 5-7 5 7 4-4-2 11H5z",Theme:"M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z",Out:"M10 4H4v16h6M15 8l5 4-5 4M20 12H9"};
 function svg(tag,attrs){const n=document.createElementNS("http://www.w3.org/2000/svg",tag);for(const k in attrs)n.setAttribute(k,attrs[k]);return n}
 function icon(name){const s=svg("svg",{viewBox:"0 0 24 24","aria-hidden":"true"});s.append(svg("path",{d:P[name]}));return s}
 function spark(v,bad){const max=Math.max(...v,1),s=svg("svg",{viewBox:"0 0 100 34",preserveAspectRatio:"none",class:"spark"+(bad?" bad":"")});s.append(svg("polyline",{points:v.map((n,i)=>i*100/(v.length-1)+","+(32-n/max*29)).join(" "),"vector-effect":"non-scaling-stroke"}));return s}
