@@ -16220,15 +16220,25 @@ document.addEventListener("DOMContentLoaded", () => {
         } catch (e) {
             if (token !== mcSpeakToken) return;
             mcSpeakReset(button);
-            if (i === 0) mcSpeakPhone(bubble, button);
+            // If cloud voice fails part-way through, continue with the remaining text
+            // using the device voice instead of stopping or repeating completed audio.
+            if (i < parts.length) mcSpeakPhoneChunks(parts.slice(i), button);
         }
     }
 
     function mcSpeakPhone(bubble, button) {
+        mcSpeakPhoneChunks(mcSpeechChunks(bubble), button);
+    }
+
+    function mcSpeakPhoneChunks(chunks, button) {
+        if (!mcCanSpeak) {
+            mcSpeakReset(button);
+            mcHint("Voice playback is not supported on this device.");
+            return;
+        }
         if (button.classList.contains("on")) { mcSpeakStop(); return; }
         mcMicStop();
         mcSpeakStop();
-        const chunks = mcSpeechChunks(bubble);
         if (!chunks.length) return;
         const token = mcSpeakToken;
         mcListenStyle(button, true);
