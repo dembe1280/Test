@@ -2728,3 +2728,10 @@ body.dark .mc-hist-open, body.dark .mc-hist-del, body.dark .mc-userbox { color: 
 body.dark .msg-action-btn{color:#aaa}
 body.dark .msg-action-btn:hover,body.dark .msg-action-btn[aria-pressed="true"]{color:#fff}
 body.dark .msg-action-menu{background:#202020;border-color:#414141}
+
+
+/* Professional footer and welcome-page link */
+.sidebar-copyright{display:flex;align-items:center;gap:7px;padding:8px 12px 14px;color:var(--text-secondary,#737373);font-size:11px;line-height:1.45}
+.sidebar-copyright svg{width:14px;height:14px;flex:0 0 14px}
+.welcome-about-link{display:inline-block;margin:8px 0 4px;font-size:13px;line-height:1.5;color:inherit;opacity:.68;text-decoration:underline;text-underline-offset:3px}
+.welcome-about-link:hover{opacity:1}
