@@ -57,24 +57,24 @@
 
   var glass =
     /* Neutral light canvas: no rainbow gradients or coloured glow. */
-    G + "{background:radial-gradient(ellipse at 50% 0%,#ffffff 0%,#f4f4f2 68%,#eeeeec 100%)!important;background-attachment:fixed!important;color:#202124!important}" +
-    G + ".dark{background:radial-gradient(ellipse at 50% 0%,#202124 0%,#141518 68%,#101114 100%)!important}" +
+    G + "{background:radial-gradient(ellipse at 18% 8%,rgba(255,255,255,.98) 0%,rgba(255,255,255,0) 42%),radial-gradient(ellipse at 88% 24%,rgba(215,218,220,.48) 0%,rgba(215,218,220,0) 38%),linear-gradient(145deg,#f7f7f6 0%,#e9eae9 52%,#f5f5f3 100%)!important;background-attachment:fixed!important;color:#202124!important}" +
+    G + ".dark{background:radial-gradient(ellipse at 18% 8%,rgba(255,255,255,.075) 0%,rgba(255,255,255,0) 42%),radial-gradient(ellipse at 88% 24%,rgba(120,124,130,.12) 0%,rgba(120,124,130,0) 38%),linear-gradient(145deg,#242529 0%,#151619 55%,#202125 100%)!important}" +
     scoped("glass", [".main", ".chat-area", ".input-area", "#app"]) +
       "{background:transparent!important}" +
     scoped("glass", SHEETS) +
-      "{background:rgba(250,250,249,.76)!important;-webkit-backdrop-filter:blur(28px) saturate(125%);backdrop-filter:blur(28px) saturate(125%);border-color:rgba(30,30,30,.07)!important}" +
+      "{background:rgba(255,255,255,.48)!important;-webkit-backdrop-filter:blur(38px) saturate(155%);backdrop-filter:blur(38px) saturate(155%);border:1px solid rgba(255,255,255,.72)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 14px 36px rgba(25,25,25,.075)!important}" +
     scoped("glass", GLASS_SURFACES) +
-      "{background:rgba(255,255,255,.68)!important;-webkit-backdrop-filter:blur(22px) saturate(125%);backdrop-filter:blur(22px) saturate(125%);border:1px solid rgba(35,35,35,.08)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.82),0 8px 24px rgba(25,25,25,.055)!important;color:#202124!important}" +
+      "{background:rgba(255,255,255,.42)!important;-webkit-backdrop-filter:blur(34px) saturate(155%);backdrop-filter:blur(34px) saturate(155%);border:1px solid rgba(255,255,255,.78)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.96),inset 0 -1px 0 rgba(255,255,255,.24),0 14px 34px rgba(25,25,25,.085)!important;color:#202124!important}" +
     scoped("glass", [".header"]) +
       "{margin:8px 10px 0;border-radius:18px;min-height:60px;height:60px}" +
     scoped("glass", [".sidebar"]) +
-      "{background:rgba(250,250,249,.82)!important;border-right:1px solid rgba(35,35,35,.08)!important}" +
+      "{background:rgba(255,255,255,.52)!important;-webkit-backdrop-filter:blur(42px) saturate(160%);backdrop-filter:blur(42px) saturate(160%);border-right:1px solid rgba(255,255,255,.78)!important;box-shadow:12px 0 36px rgba(20,20,20,.08),inset -1px 0 0 rgba(255,255,255,.55)!important}" +
     scoped("glass", [".message.user-message"]) +
-      "{background:rgba(235,235,232,.82)!important;border-color:rgba(30,30,30,.045)!important;border-radius:18px!important;box-shadow:none!important}" +
+      "{background:rgba(255,255,255,.46)!important;-webkit-backdrop-filter:blur(30px) saturate(150%);backdrop-filter:blur(30px) saturate(150%);border:1px solid rgba(255,255,255,.72)!important;border-radius:18px!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.92),0 8px 24px rgba(25,25,25,.055)!important}" +
     scoped("glass", [".message.assistant-message"]) +
       "{background:transparent!important;box-shadow:none!important;border:0!important}" +
     scoped("glass", [".input-wrapper"]) +
-      "{border-radius:22px!important;box-shadow:0 10px 32px rgba(20,20,20,.09),inset 0 1px 0 rgba(255,255,255,.9)!important}" +
+      "{border-radius:22px!important;background:rgba(255,255,255,.42)!important;-webkit-backdrop-filter:blur(40px) saturate(165%);backdrop-filter:blur(40px) saturate(165%);border:1px solid rgba(255,255,255,.86)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.98),inset 0 -1px 0 rgba(255,255,255,.35),0 18px 42px rgba(20,20,20,.13)!important}" +
     scoped("glass", [".send-button", ".mct-main", ".mcp-main"]) +
       "{background:#242526!important;color:#fff!important;border:1px solid #242526!important;box-shadow:0 2px 5px rgba(0,0,0,.12)!important}" +
     scoped("glass", [".icon-button:hover", ".menu-button:hover", ".nav-item:hover", ".sidebar-action:hover"]) +
@@ -91,17 +91,17 @@
     GLASS_SURFACES.map(function (selector) {
       return G + ".dark " + selector;
     }).join(",") +
-      "{background:rgba(35,36,40,.68)!important;border-color:rgba(255,255,255,.09)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 8px 24px rgba(0,0,0,.18)!important;color:#f1f1ef!important}" +
+      "{background:rgba(31,32,36,.48)!important;-webkit-backdrop-filter:blur(38px) saturate(150%);backdrop-filter:blur(38px) saturate(150%);border:1px solid rgba(255,255,255,.17)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.2),inset 0 -1px 0 rgba(255,255,255,.055),0 16px 38px rgba(0,0,0,.28)!important;color:#f1f1ef!important}" +
     G + ".dark .message.user-message" +
-      "{background:rgba(52,53,57,.82)!important;border-color:rgba(255,255,255,.06)!important}" +
+      "{background:rgba(54,56,61,.54)!important;-webkit-backdrop-filter:blur(32px) saturate(150%);backdrop-filter:blur(32px) saturate(150%);border-color:rgba(255,255,255,.16)!important}" +
     G + ".dark .message.assistant-message{background:transparent!important;box-shadow:none!important}" +
-    G + ".dark .input-wrapper{background:rgba(35,36,40,.82)!important}" +
+    G + ".dark .input-wrapper{background:rgba(32,33,37,.54)!important;-webkit-backdrop-filter:blur(42px) saturate(165%);backdrop-filter:blur(42px) saturate(165%);border-color:rgba(255,255,255,.2)!important}" +
     G + ".dark .send-button," + G + ".dark .mct-main," + G + ".dark .mcp-main" +
       "{background:#f1f1ef!important;color:#202124!important;border-color:#f1f1ef!important}" +
     [".sidebar", ".settings-box", ".modal-box", ".mn-sheet", ".mp-card", ".plus-menu"].map(function (selector) {
       return G + ".dark " + selector;
     }).join(",") +
-      "{background-color:rgba(25,26,29,.94)!important}" +
+      "{background-color:rgba(28,29,33,.68)!important;-webkit-backdrop-filter:blur(42px) saturate(160%);backdrop-filter:blur(42px) saturate(160%);border-color:rgba(255,255,255,.15)!important}" +
     "@media(prefers-reduced-transparency:reduce){" +
       scoped("glass", GLASS_SURFACES) + "{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:#fafaf9!important}" +
       GLASS_SURFACES.map(function (selector) {
