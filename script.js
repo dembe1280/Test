@@ -5523,7 +5523,7 @@ document.addEventListener("DOMContentLoaded", () => {
     function saveSettings() {
         const settings = {
             theme: document.body.classList.contains("dark") ? "dark" : "light",
-            background: ["white","gray","pearl","slate","warm","cream","sand","peach","blue","sky","ice","green","mint","lavender","lilac","rose","pink"].find(name =>
+            background: ["white","gray","pearl","slate","warm","cream","sand","peach","blue","sky","ice","green","mint","lavender","lilac","rose","pink","charcoal","midnight","navy","forest","plum","burgundy"].find(name =>
                 document.body.classList.contains(`background-${name}`)
             ) || "white",
             font: ["small", "medium", "large"].find(name =>
@@ -5562,14 +5562,26 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function applyTheme(theme) {
+        const darkBackgrounds = ["charcoal","midnight","navy","forest","plum","burgundy"];
+        const selectedBackground = ["white","gray","pearl","slate","warm","cream","sand","peach","blue","sky","ice","green","mint","lavender","lilac","rose","pink","charcoal","midnight","navy","forest","plum","burgundy"].find(name =>
+            document.body.classList.contains(`background-${name}`)
+        ) || "white";
+        if (theme !== "dark" && darkBackgrounds.includes(selectedBackground)) {
+            document.body.classList.remove("dark");
+            applyBackground("white");
+            return;
+        }
         document.body.classList.toggle("dark", theme === "dark");
     }
 
     function applyBackground(background) {
-        ["white","gray","pearl","slate","warm","cream","sand","peach","blue","sky","ice","green","mint","lavender","lilac","rose","pink"].forEach(name => {
+        ["white","gray","pearl","slate","warm","cream","sand","peach","blue","sky","ice","green","mint","lavender","lilac","rose","pink","charcoal","midnight","navy","forest","plum","burgundy"].forEach(name => {
             document.body.classList.remove(`background-${name}`);
         });
         document.body.classList.add(`background-${background}`);
+        if (["charcoal","midnight","navy","forest","plum","burgundy"].includes(background)) {
+            document.body.classList.add("dark");
+        }
     }
 
     function applyFont(font) {
@@ -5608,7 +5620,7 @@ document.addEventListener("DOMContentLoaded", () => {
     resetSettingsButton.addEventListener("click", () => {
         document.body.classList.remove(
             "dark",
-            "background-white", "background-gray", "background-pearl", "background-slate", "background-warm", "background-cream", "background-sand", "background-peach", "background-blue", "background-sky", "background-ice", "background-green", "background-mint", "background-lavender", "background-lilac", "background-rose", "background-pink",
+            "background-white", "background-gray", "background-pearl", "background-slate", "background-warm", "background-cream", "background-sand", "background-peach", "background-blue", "background-sky", "background-ice", "background-green", "background-mint", "background-lavender", "background-lilac", "background-rose", "background-pink", "background-charcoal", "background-midnight", "background-navy", "background-forest", "background-plum", "background-burgundy",
             "font-small", "font-medium", "font-large",
             "reduced-motion"
         );
