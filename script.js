@@ -5145,7 +5145,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
             /* instant, offline replies: greetings and calculations the built-in solver can do */
             let instant = null;
-            if (!mcIsVendaGreeting(question)) {
+            /* a new file must be read by the AI, not answered by the built-in replies */
+            if (docState.docs.some(d => d.sent && !d.aiSeen)) {
+                instant = null;
+            } else if (!mcIsVendaGreeting(question)) {
                 if (mcGreetingOnly(question)) instant = mcWarmGreeting(question);
                 else if (mcHowAreYouOnly(question)) instant = smallTalk(question);
                 else if (/\d/.test(question) && window.MC_ACCOUNTING && !MC_STATEMENT_ASK.test(question) && mcSolverSafe(question)) {
@@ -5227,14 +5230,19 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function sendQuestion() {
-        const question = questionInput.value.trim();
-        if (!question) return;
-        addMessage(escapeHtml(question), "user");
+        const typed = questionInput.value.trim();
+        const waiting = docState.docs.filter(d => !d.sent);
+        if (waiting.some(d => ["queued", "reading", "ocr"].includes(d.status))) return;   /* the spinner shows it is still loading */
+        const hasFiles = waiting.some(d => d.status === "ready");
+        if (!typed && !hasFiles) return;
+        const question = typed || "What is in this file? Explain it.";
+        const userRow = addMessage(escapeHtml(typed), "user");
+        docSendWaiting(userRow);
         questionInput.value = "";
         autoResizeInput();
         const thinkingRow = addThinkingMessage();
         /* "Economics P1 Nov 2025" style requests are answered from the papers library; everything else goes to the AI */
-        if (typeof mcPaperRequest === "function" && mcPaperQuickHint(question)) {
+        if (!hasFiles && typeof mcPaperRequest === "function" && mcPaperQuickHint(question)) {
             mcPaperRequest(question).then(res => {
                 if (!res) { mcRespond(question, thinkingRow); return; }
                 if (res.run) { res.run(thinkingRow); return; }
@@ -13061,7 +13069,6 @@ document.addEventListener("DOMContentLoaded", () => {
             doc.detail = "";
             doc.progress = 1;
             docRenderTray();
-            addMessage(docReadyHtml(doc), "assistant");
         } catch (e) {
             if (e && e.cancelled) return;
             console.error("Document upload:", e);
@@ -13080,8 +13087,6 @@ document.addEventListener("DOMContentLoaded", () => {
                     doc.detail = "";
                     doc.progress = 1;
                     docRenderTray();
-                    addMessage(`<h2>${doc.isImage ? "Picture" : "Document"} ready</h2><p><strong>${escapeHtml(doc.name)}</strong> (${docFmtSize(doc.size)})</p>` +
-                        `<p>I could not pull the text out of it on this device, so I will show it to the AI directly. Ask me about it, for example "What does this say?", "Summarise it" or "Answer question 1".</p>`, "assistant");
                     return;
                 }
             }
@@ -13093,32 +13098,15 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    function docReadyHtml(doc) {
-        const q = doc.parsed.leaves;
-        const totalMarks = q.reduce((a, x) => a + (x.marks || 0), 0);
-        const words = docWords(doc.text).length;
-
-        let html = `<h2>${doc.isImage ? "Image read" : "Document ready"}</h2><p><strong>${escapeHtml(doc.name)}</strong> (${docFmtSize(doc.size)})`;
-        if (doc.pages) html += ` — ${doc.pages} page${doc.pages === 1 ? "" : "s"}`;
-        html += ` — about ${words.toLocaleString("en-ZA")} words.</p>`;
-        html += q.length
-            ? `<p>I found <strong>${q.length}</strong> question${q.length === 1 ? "" : "s"}${totalMarks ? ` (${totalMarks} marks)` : ""}.</p>`
-            : `<p>I did not find numbered questions, but you can ask me to summarise it or explain parts of it.</p>`;
-
-        if (doc.notes.length) html += `<ul>${doc.notes.map(n => `<li>${escapeHtml(n)}</li>`).join("")}</ul>`;
-
-        html += `<p>You can ask, for example:</p><ul>` +
-            (q.length ? `<li>Answer Question ${escapeHtml(q[0].label)} in full</li><li>Answer all questions</li>` : "") +
-            `<li>Summarise the document</li><li>Explain the paragraph about …</li></ul>`;
-        return html;
-    }
-
     async function docAddFiles(fileList) {
         const files = Array.from(fileList || []);
         if (!files.length) return;
 
         for (const file of files) {
-            const active = docState.docs.filter(d => d.status !== "error").length;
+            /* room is made by forgetting the oldest file that was already sent */
+            let active = docState.docs.filter(d => d.status !== "error").length;
+            const oldest = docState.docs.find(d => d.sent);
+            if (active >= MC_DOC.maxFiles && oldest) { docRemove(oldest.id); active--; }
             if (active >= MC_DOC.maxFiles) {
                 addMessage(`<p>You can keep up to ${MC_DOC.maxFiles} documents at a time. Remove one with the ✕ button, then upload <strong>${escapeHtml(file.name)}</strong> again.</p>`, "assistant");
                 continue;
@@ -13142,6 +13130,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 cancelled: false,
                 text: "", notes: [], parsed: { nodes: [], byLabel: new Map(), leaves: [], preamble: "" }, chunks: [], pageTexts: null, mcObj: null
             };
+            if (file.type.startsWith("image/")) doc.thumb = URL.createObjectURL(file);
             docState.docs.push(doc);
             docRenderTray();
 
@@ -13159,10 +13148,13 @@ document.addEventListener("DOMContentLoaded", () => {
         doc.cancelled = true;
         docState.docs = docState.docs.filter(d => d.id !== id);
         if (doc.mcObj && mcDoc === doc.mcObj) mcDoc = { items: [], next: 0, raw: "" };
-        const name = doc.name;
         doc.text = ""; doc.pageTexts = null; doc.chunks = []; doc.parsed = null; doc.mcObj = null; doc.aiAttachment = null;
         docRenderTray();
-        if (doc.status === "ready") addMessage(`<p>Removed <strong>${escapeHtml(name)}</strong>. Its text has been cleared from this session.</p>`, "assistant");
+    }
+
+    function docClearAll() {
+        docState.docs.map(d => d.id).forEach(docRemove);
+        mcFileTurn.lastUsed = 0;
     }
 
 
@@ -13310,54 +13302,68 @@ document.addEventListener("DOMContentLoaded", () => {
 
     let docTray = null;
 
+    /* a square preview: the picture itself, or the file name with its type */
+    function docCard(doc) {
+        const card = document.createElement("div");
+        card.className = "mc-att" + (doc.status === "error" ? " mc-att-error" : "");
+        card.title = doc.name + " (" + docFmtSize(doc.size) + ")";
+        if (doc.thumb) {
+            const img = document.createElement("img");
+            img.src = doc.thumb; img.alt = doc.name;
+            card.appendChild(img);
+        } else {
+            const name = document.createElement("span");
+            name.className = "mc-att-name"; name.textContent = doc.name;
+            const type = document.createElement("span");
+            type.className = "mc-att-type";
+            type.textContent = (doc.name.includes(".") ? doc.name.split(".").pop() : "file").slice(0, 5).toUpperCase();
+            card.append(name, type);
+        }
+        return card;
+    }
+
     function docRenderTray() {
         if (!docTray) return;
         docTray.textContent = "";
-        docTray.style.display = docState.docs.length ? "flex" : "none";
+        const waiting = docState.docs.filter(d => !d.sent);
+        docTray.style.display = waiting.length ? "flex" : "none";
+        const composer = docTray.parentElement;
+        if (composer) composer.classList.toggle("mc-has-att", waiting.length > 0);
 
-        docState.docs.forEach(doc => {
-            const chip = document.createElement("div");
-            chip.className = "mc-doc-chip" + (doc.status === "error" ? " mc-doc-error" : "");
-
-            const info = document.createElement("div");
-            info.className = "mc-doc-info";
-
-            const name = document.createElement("div");
-            name.className = "mc-doc-name";
-            name.textContent = doc.name;
-            name.title = doc.name;
-
-            const meta = document.createElement("div");
-            meta.className = "mc-doc-meta";
-            const statusText = doc.status === "ready" ? "Ready"
-                : doc.status === "error" ? doc.detail
-                    : doc.status === "queued" ? "Waiting"
-                        : doc.detail || (doc.status === "ocr" ? "Reading scanned pages" : "Reading");
-            meta.textContent = docFmtSize(doc.size) + " · " + statusText;
-
-            info.appendChild(name);
-            info.appendChild(meta);
-
-            if (doc.status === "reading" || doc.status === "ocr") {
-                const bar = document.createElement("div");
-                bar.className = "mc-doc-bar";
-                const fill = document.createElement("i");
-                fill.style.width = Math.max(4, Math.min(100, Math.round((doc.progress || 0) * 100))) + "%";
-                bar.appendChild(fill);
-                info.appendChild(bar);
+        waiting.forEach(doc => {
+            const card = docCard(doc);
+            if (["queued", "reading", "ocr"].includes(doc.status)) {
+                card.classList.add("mc-att-busy");
+                const spin = document.createElement("i");
+                spin.className = "mc-att-spin"; spin.setAttribute("aria-label", "Reading " + doc.name);
+                card.appendChild(spin);
+            } else if (doc.status === "error") {
+                const why = document.createElement("span");
+                why.className = "mc-att-why"; why.textContent = "Could not read";
+                card.appendChild(why);
             }
-
             const remove = document.createElement("button");
             remove.type = "button";
-            remove.className = "mc-doc-remove";
+            remove.className = "mc-att-x";
             remove.setAttribute("aria-label", "Remove " + doc.name);
             remove.textContent = "✕";
             remove.addEventListener("click", () => docRemove(doc.id));
-
-            chip.appendChild(info);
-            chip.appendChild(remove);
-            docTray.appendChild(chip);
+            card.appendChild(remove);
+            docTray.appendChild(card);
         });
+    }
+
+    /* moves the waiting files into the chat, above the message they were sent with */
+    function docSendWaiting(row) {
+        const files = docState.docs.filter(d => !d.sent && d.status === "ready");
+        if (!files.length) return;
+        const strip = document.createElement("div");
+        strip.className = "mc-att-sent";
+        files.forEach(d => { d.sent = true; d.aiSeen = false; strip.appendChild(docCard(d)); });
+        row.insertBefore(strip, row.firstChild);
+        row.classList.add("mc-with-att");
+        docRenderTray();
+        scrollChatToBottom();
     }
 
     (function docBuildInterface() {
@@ -13366,16 +13372,23 @@ document.addEventListener("DOMContentLoaded", () => {
         const style = document.createElement("style");
         style.id = "mcDocStyle";
         style.textContent = `
-            #mcDocTray{display:none;flex-wrap:wrap;gap:8px;padding:6px 12px;box-sizing:border-box;width:100%;max-width:100%}
-            .mc-doc-chip{display:flex;align-items:center;gap:8px;max-width:100%;min-width:0;padding:6px 8px 6px 10px;border:1px solid rgba(128,128,128,.4);border-radius:12px;background:rgba(128,128,128,.1);font-size:13px;line-height:1.3;color:inherit}
-            .mc-doc-chip.mc-doc-error{border-color:#d33;background:rgba(220,50,50,.1)}
-            .mc-doc-info{min-width:0;display:flex;flex-direction:column;gap:2px}
-            .mc-doc-name{max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
-            .mc-doc-meta{font-size:11.5px;opacity:.75;max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-            .mc-doc-bar{height:3px;border-radius:2px;background:rgba(128,128,128,.3);overflow:hidden;margin-top:2px}
-            .mc-doc-bar i{display:block;height:100%;background:currentColor;opacity:.7;transition:width .2s}
-            .mc-doc-remove{border:none;background:transparent;color:inherit;cursor:pointer;font-size:14px;line-height:1;padding:6px;border-radius:8px;min-width:28px;min-height:28px;opacity:.7}
-            .mc-doc-remove:hover{opacity:1;background:rgba(128,128,128,.2)}
+            #mcDocTray{display:none;gap:10px;padding:8px 4px 4px;overflow-x:auto;order:-1;flex:0 0 100%;box-sizing:border-box;min-width:0}
+            .input-wrapper.mc-has-att{flex-wrap:wrap!important;border-radius:24px!important}
+            .mc-att{position:relative;flex:none;width:86px;height:86px;border-radius:14px;border:1px solid rgba(128,128,128,.35);background:#fff;color:#111;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start}
+            body.dark .mc-att{background:#222226;color:#f2f2f2}
+            .mc-att img{width:100%;height:100%;object-fit:cover;border-radius:13px;display:block}
+            .mc-att-name{padding:8px 8px 0;font-size:11.5px;font-weight:600;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow-wrap:anywhere;text-align:left}
+            .mc-att-type{margin:0 0 7px 7px;padding:2px 6px;font-size:10px;font-weight:700;border-radius:6px;border:1px solid rgba(128,128,128,.45)}
+            .mc-att-x{position:absolute;top:-6px;left:-6px;width:24px;height:24px;padding:0;border-radius:50%;border:1px solid rgba(128,128,128,.45);background:#fff;color:#111;font-size:11px;line-height:1;cursor:pointer;z-index:1}
+            body.dark .mc-att-x{background:#333338;color:#f2f2f2}
+            .mc-att-busy img,.mc-att-busy .mc-att-name{opacity:.35}
+            .mc-att-spin{position:absolute;left:31px;top:31px;width:24px;height:24px;box-sizing:border-box;border-radius:50%;border:3px solid rgba(128,128,128,.35);border-top-color:#555;animation:mcAttSpin .8s linear infinite}
+            @keyframes mcAttSpin{to{transform:rotate(360deg)}}
+            .mc-att-error{border:2px solid #d33}
+            .mc-att-why{position:absolute;left:0;right:0;bottom:0;padding:3px;font-size:10px;font-weight:700;color:#fff;background:#c22;border-radius:0 0 12px 12px;text-align:center}
+            .message-row.mc-with-att{flex-direction:column;align-items:flex-end;gap:6px}
+            .mc-att-sent{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;max-width:100%}
+            .message-row .user-message:empty{display:none}
             body.mc-doc-dragging #chatArea{outline:2px dashed rgba(128,128,128,.6);outline-offset:-6px}
         `;
         document.head.appendChild(style);
@@ -13409,7 +13422,7 @@ document.addEventListener("DOMContentLoaded", () => {
         });
 
         const composer = questionInput.parentElement;
-        if (composer && composer.parentElement) composer.parentElement.insertBefore(docTray, composer);
+        if (composer) composer.insertBefore(docTray, composer.firstChild);
         else document.body.appendChild(docTray);
 
         /* drag and drop onto the chat */
@@ -16400,6 +16413,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     /* ---------- reset helpers ---------- */
     function mcNewChatState() {
+        docClearAll();
         mcAccState.chatId = null;
         mcAccState.epoch++;
         mcHistMarkActive();
