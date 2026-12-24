@@ -30,6 +30,7 @@ const files = [
   "inbox.css",
   "mc-hub.js",
   "mc-practice.js",
+  "mc-tools.js",
   "logo-192.webp",
   "whatsapp-promo.js",
   "whatsapp-promo.css",

@@ -29,9 +29,7 @@
     ".mcp-btn.bad{border-color:#b91c1c;background:rgba(220,38,38,.14)}",
     ".mcp-q{font-size:17px;line-height:1.45;margin:4px 0;white-space:pre-wrap}",
     ".mcp-note{font-size:13px;opacity:.75;margin:0;line-height:1.45}",
-    ".mcp-why{line-height:1.5;margin:0;padding:12px;border-radius:12px;background:rgba(128,128,128,.12);white-space:pre-wrap}",
-    ".mcp-quick{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:16px}",
-    ".mcp-quick button{min-height:44px;padding:10px 16px;border-radius:999px;border:1px solid rgba(128,128,128,.4);background:transparent;color:inherit;font:inherit;font-size:14px;font-weight:600;cursor:pointer}"
+    ".mcp-why{line-height:1.5;margin:0;padding:12px;border-radius:12px;background:rgba(128,128,128,.12);white-space:pre-wrap}"
   ].join("");
 
   function h(tag, cls, text) {
@@ -199,16 +197,7 @@
   function close() { turn++; if (overlay) overlay.hidden = true; }
   function hub() { closeMenu(); if (window.MCHub) window.MCHub.open("home"); }
 
-  /* Shortcuts on the welcome screen (it is rebuilt on "New chat") and in the side menu. */
-  function addShortcuts() {
-    var box = document.querySelector("#welcomeScreen .welcome-content");
-    if (box && !box.querySelector(".mcp-quick")) {
-      var row = h("div", "mcp-quick");
-      row.appendChild(btn("Exam practice", "", open));
-      row.appendChild(btn("Study Hub", "", hub));
-      box.appendChild(row);
-    }
-  }
+  /* Exam practice and Study Hub in the side menu. */
   function addMenu() {
     var calc = document.getElementById("calculatorButton");
     if (!calc || document.getElementById("practiceButton")) return;
@@ -224,10 +213,7 @@
   }
 
   var style = document.createElement("style"); style.textContent = CSS; document.head.appendChild(style);
-  addMenu(); addShortcuts();
-  var chat = document.getElementById("welcomeScreen");
-  chat = chat && chat.parentNode;
-  if (chat) new MutationObserver(addShortcuts).observe(chat, { childList: true });
+  addMenu();
 
   window.MCPractice = { open: open, close: close };
 })();
