@@ -75,7 +75,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const funGreetings = [
         "Hello there! Ready to make some numbers behave today?",
         "Hey! I've had my coffee (metaphorically). Let's learn something.",
-        "Howzit! Accounting, Economics or Maths - pick your fighter.",
+        "Howzit! What are we working on today?",
         "Welcome back. I promise I'm more fun than your textbook.",
         "Hi! Warning: I may sneak in a bad joke while explaining IFRS.",
         "Greetings, scholar. Shall we balance some books or bend some curves?",
@@ -84,7 +84,7 @@ document.addEventListener("DOMContentLoaded", () => {
     ];
 
     const greetingFollowUps = [
-        "So, what's on your plate today - Accounting, Economics or Maths?",
+        "So, what would you like to do today?",
         "How's your day going so far? And what are we tackling together?",
         "Are you revising for a test, or just curious about something?",
         "What's been the trickiest topic for you lately?",
@@ -16322,7 +16322,7 @@ document.addEventListener("DOMContentLoaded", () => {
             [`Welcome back, ${n}!`, "What would you like to learn today?"],
             [`Hey ${n}, good to see you!`, "What shall we learn today?"],
             [`${part}, ${n}!`, "What would you like to learn?"],
-            [`Hi ${n}, ready to learn?`, "Ask me anything in Accounting, Economics or Mathematics."],
+            [`Hi ${n}, ready to learn?`, "Ask me anything, from school subjects to everyday tasks."],
             [`Hello ${n}, welcome to Mastercommerce.`, "What would you like to learn today?"]
         ];
         let last = -1;
