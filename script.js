@@ -5526,6 +5526,7 @@ document.addEventListener("DOMContentLoaded", () => {
             background: ["white","gray","pearl","slate","warm","cream","sand","peach","blue","sky","ice","green","mint","lavender","lilac","rose","pink","charcoal","midnight","navy","forest","plum","burgundy"].find(name =>
                 document.body.classList.contains(`background-${name}`)
             ) || "white",
+            customBackground: document.body.classList.contains("custom-background") ? document.body.style.getPropertyValue("--mc-custom-background") : "",
             font: ["small", "medium", "large"].find(name =>
                 document.body.classList.contains(`font-${name}`)
             ) || "medium",
@@ -5549,6 +5550,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const settings = JSON.parse(saved);
             applyTheme(settings.theme || "light");
             applyBackground(settings.background || "white");
+            if (settings.customBackground) applyCustomBackground(settings.customBackground);
             applyFont(settings.font || "medium");
 
             if (settings.reducedMotion) {
@@ -5575,6 +5577,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function applyBackground(background) {
+        document.body.classList.remove("custom-background");
+        document.body.style.removeProperty("--mc-custom-background");
         ["white","gray","pearl","slate","warm","cream","sand","peach","blue","sky","ice","green","mint","lavender","lilac","rose","pink","charcoal","midnight","navy","forest","plum","burgundy"].forEach(name => {
             document.body.classList.remove(`background-${name}`);
         });
@@ -5582,6 +5586,21 @@ document.addEventListener("DOMContentLoaded", () => {
         if (["charcoal","midnight","navy","forest","plum","burgundy"].includes(background)) {
             document.body.classList.add("dark");
         }
+    }
+
+    function applyCustomBackground(colour) {
+        if (!/^#[0-9a-f]{6}$/i.test(colour)) return;
+        document.body.classList.remove(
+            "background-white", "background-gray", "background-pearl", "background-slate", "background-warm", "background-cream", "background-sand", "background-peach", "background-blue", "background-sky", "background-ice", "background-green", "background-mint", "background-lavender", "background-lilac", "background-rose", "background-pink", "background-charcoal", "background-midnight", "background-navy", "background-forest", "background-plum", "background-burgundy"
+        );
+        document.body.classList.add("custom-background");
+        document.body.style.setProperty("--mc-custom-background", colour);
+        const hex = colour.slice(1);
+        const channels = [0, 2, 4].map(index => parseInt(hex.slice(index, index + 2), 16) / 255).map(value => value <= 0.04045 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4));
+        const luminance = 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+        document.body.classList.toggle("dark", luminance < 0.42);
+        const picker = document.getElementById("customBackgroundColour");
+        if (picker) picker.value = colour;
     }
 
     function applyFont(font) {
@@ -5605,6 +5624,14 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     });
 
+    const customBackgroundPicker = document.getElementById("customBackgroundColour");
+    if (customBackgroundPicker) {
+        customBackgroundPicker.addEventListener("input", () => {
+            applyCustomBackground(customBackgroundPicker.value);
+            saveSettings();
+        });
+    }
+
     document.querySelectorAll("[data-font]").forEach(button => {
         button.addEventListener("click", () => {
             applyFont(button.dataset.font);
@@ -5619,7 +5646,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     resetSettingsButton.addEventListener("click", () => {
         document.body.classList.remove(
-            "dark",
+            "dark", "custom-background",
             "background-white", "background-gray", "background-pearl", "background-slate", "background-warm", "background-cream", "background-sand", "background-peach", "background-blue", "background-sky", "background-ice", "background-green", "background-mint", "background-lavender", "background-lilac", "background-rose", "background-pink", "background-charcoal", "background-midnight", "background-navy", "background-forest", "background-plum", "background-burgundy",
             "font-small", "font-medium", "font-large",
             "reduced-motion"
