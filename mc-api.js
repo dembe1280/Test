@@ -209,16 +209,19 @@
   async function askStream(messages, attachments, system, onChunk, opts) {
     opts = opts || {};
     var token = await getToken();
-    if (!token) {
+    if (!token && !opts.guest) {
       showLogin("Please log in to use the full AI tutor.");
       throw new Error("Please log in.");
     }
+    var headers = { "Content-Type": "application/json" };
+    if (token) headers.Authorization = "Bearer " + token;
     var res;
     try {
       res = await fetch(API_URL, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        headers: headers,
         body: JSON.stringify({
+          guest: token ? undefined : true,
           messages: messages,
           attachments: attachments || [],
           documents: opts.documents && opts.documents.length ? opts.documents : undefined,
@@ -232,7 +235,7 @@
     }
     if (!res.ok) {
       var out = await res.json().catch(function () { return {}; });
-      if (res.status === 401) showLogin("Your session expired. Please log in again.");
+      if (res.status === 401) showLogin(token ? "Your session expired. Please log in again." : "Please log in to use the AI tutor.");
       throw new Error(out.error || "Request failed");
     }
 

@@ -4399,7 +4399,7 @@ document.addEventListener("DOMContentLoaded", () => {
         } catch (e) { return ""; }
     }
 
-    async function mcAIAnswer(question, onChunk, effort, files) {
+    async function mcAIAnswer(question, onChunk, effort, files, guest) {
         if (!window.MC || (!window.MC.askStream && !window.MC.ask)) throw new Error("The chat service did not load. Please refresh the page.");
         const system = mcSystemPrompt("Auto-detect", "Normal tutoring") + mcNowLine();
         const messages = mcHistoryForAI().concat([{ role: "user", content: question }]);
@@ -4407,7 +4407,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const documents = (files && files.documents) || [];
         let result;
         if (window.MC.askStream) {
-            result = await window.MC.askStream(messages, attachments, system, onChunk, { effort: effort || "low", documents: documents });
+            result = await window.MC.askStream(messages, attachments, system, onChunk, { effort: effort || "low", documents: documents, guest: !!guest });
         } else {
             const text = await window.MC.ask(messages, attachments, system, documents);
             onChunk(text);
@@ -5062,12 +5062,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
     /* guests: a gentle reminder under every answer, and sign-in after the free questions */
     function mcGuestNoteHtml(left) {
-        const link = `<a href="#" onclick="window.MC.showLogin('Create a free account for unlimited AI answers.','signup');return false;" style="font-weight:600">Sign in or create a free account</a>`;
+        const link = `<a href="#" onclick="window.MC.showLogin('Create a free account to keep asking.','signup');return false;" style="font-weight:600">Sign in or create a free account</a>`;
         const lead = left > 0
             ? `${left} free question${left === 1 ? "" : "s"} left as a guest.`
             : "That was your last free question.";
-        return `<p style="margin-top:12px;font-size:.88em;opacity:.9">💡 ${lead} ${link} for unlimited AI answers.</p>`;
+        return `<p style="margin-top:12px;font-size:.88em;opacity:.9">💡 ${lead} ${link} to keep asking.</p>`;
     }
+
+    let mcGuestPending = 0;   /* guest questions still waiting for their answer */
 
     function mcGuestLimitHtml() {
         const link = `<a href="#" onclick="window.MC.showLogin('Create a free account to keep going.','signup');return false;" style="font-weight:600">log in or create a free account</a>`;
@@ -5102,6 +5104,7 @@ document.addEventListener("DOMContentLoaded", () => {
     async function mcRespond(question, row) {
         const started = performance.now();
         let source = "built-in";
+        let guestHeld = false;
         mcSpeakStop();
         const pictureSubject = mcPictureSubject(question);
         mcRememberTopic(question);
@@ -5158,23 +5161,25 @@ document.addEventListener("DOMContentLoaded", () => {
                 return;
             }
 
-            /* guests get a few free answers from the built-in notes, then must sign in */
+            /* guests get a few free AI answers, then must sign in */
             if (isGuest) {
-                if (window.MC.guest.left() <= 0) {
+                if (window.MC.guest.left() - mcGuestPending <= 0) {
                     mcShowAnswer(row, mcGuestLimitHtml());
                     window.MC.showLogin("You've used your free questions. Please log in or create a free account to continue.", "signup");
                     mcUsageLog(question, "guest-limit", started, true, "");
                     return;
                 }
-                window.MC.guest.use();
-                const guestHtml = await Promise.resolve(generateAnswer(question));
-                mcShowAnswer(row, guestHtml + mcGuestNoteHtml(window.MC.guest.left()));
-                attachPicture();
-                mcUsageLog(question, "guest", started, true, "");
-                return;
+                mcGuestPending++;
+                guestHeld = true;
             }
+            /* a question is only used up once an answer has arrived */
+            const guestNote = () => {
+                if (!isGuest) return "";
+                window.MC.guest.use();
+                return mcGuestNoteHtml(window.MC.guest.left());
+            };
 
-            source = "ai";
+            source = isGuest ? "guest" : "ai";
             const bubble = row.querySelector(".message");
             let latest = "", timer = 0, lastPaint = 0, finished = false;
             const paint = () => { timer = 0; lastPaint = performance.now(); if (!finished && bubble) bubble.innerHTML = mcRenderMarkdown(mcCleanAnswer(latest, question)); };
@@ -5183,16 +5188,20 @@ document.addEventListener("DOMContentLoaded", () => {
             /* sums and statements get more thinking time (more accurate); chat stays quick */
             const fileContext = mcBuildFileContext(question);   /* uploaded PDFs / pictures that this question is about */
             const effort = (fileContext || MC_STATEMENT_ASK.test(question) || /\d/.test(question) || question.length > 400) ? "medium" : "low";
+            if (isGuest && fileContext) {
+                mcShowAnswer(row, `<p><a href="#" onclick="window.MC.showLogin('Create a free account to ask about files.','signup');return false;" style="font-weight:600">Log in or create a free account</a> to ask about files.</p>`);
+                return;
+            }
             let rawAnswer;
             try {
-                rawAnswer = await mcAIAnswer(aiQuestionFinal, partial => { latest = partial; schedule(); }, effort, fileContext);
+                rawAnswer = await mcAIAnswer(aiQuestionFinal, partial => { latest = partial; schedule(); }, effort, fileContext, isGuest);
                 mcFileContextDone(fileContext);
             } catch (streamErr) {
                 finished = true;
                 if (timer) clearTimeout(timer);
                 if (!latest.trim()) throw streamErr;
                 /* part of the answer already arrived: keep it and say what happened */
-                mcShowAnswer(row, mcRenderMarkdown(mcCleanAnswer(latest, question)) + mcTruncNoteHtml(streamErr && streamErr.message));
+                mcShowAnswer(row, mcRenderMarkdown(mcCleanAnswer(latest, question)) + mcTruncNoteHtml(streamErr && streamErr.message) + guestNote());
                 attachPicture();
                 mcUsageLog(question, source, started, false, mcUsageErr(streamErr && streamErr.message));
                 return;
@@ -5206,12 +5215,14 @@ document.addEventListener("DOMContentLoaded", () => {
                 mcAIHistory[n - 1] = { role: "model", parts: [{ text: answer }] };
                 mcAIHistory[n - 2] = { role: "user", parts: [{ text: question }] };
             }
-            mcShowAnswer(row, mcRenderMarkdown(answer) + (mcLastTruncated ? mcTruncNoteHtml() : ""));
+            mcShowAnswer(row, mcRenderMarkdown(answer) + (mcLastTruncated ? mcTruncNoteHtml() : "") + guestNote());
             attachPicture();
             mcUsageLog(question, source, started, true, "");
         } catch (err) {
             mcShowAnswer(row, `<p>${mcAIHtml(err.message || "AI request failed")}</p>`);
             mcUsageLog(question, source, started, false, mcUsageErr(err && err.message));
+        } finally {
+            if (guestHeld) mcGuestPending--;
         }
     }
 
