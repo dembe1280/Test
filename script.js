@@ -16035,20 +16035,16 @@ document.addEventListener("DOMContentLoaded", () => {
     /* styles are set here as well as in style.css: an installed home-screen web app can hold an old
        style.css for a while, and the button must still look right */
     function mcListenStyle(button, on) {
-        const dark = document.body.classList.contains("dark");
-        button.style.cssText =
-            "display:inline-flex;flex-direction:row;align-items:center;justify-content:center;gap:6px;" +
-            "width:auto;height:auto;min-width:0;margin:0;padding:6px 13px 6px 10px;" +
-            "border:1px solid " + (on ? (dark ? "#f2f2f2" : "#111111") : "rgba(128,128,128,0.4)") + ";border-radius:999px;" +
-            "background:" + (on ? (dark ? "#f2f2f2" : "#111111") : "transparent") + ";" +
-            "color:" + (on ? (dark ? "#111111" : "#ffffff") : "inherit") + ";" +
-            "font:inherit;font-size:13px;line-height:1.2;cursor:pointer;" +
-            "-webkit-appearance:none;appearance:none;box-shadow:none;";
+        /* Read Aloud uses the same compact icon button as every other answer action. */
+        button.classList.toggle("on", !!on);
+        button.setAttribute("aria-pressed", String(!!on));
+        button.title = on ? "Stop reading" : "Read aloud";
+        button.setAttribute("aria-label", button.title);
     }
 
     function mcSpeakReset(button) {
+        if (!button) return;
         button.classList.remove("on");
-        button.lastChild.textContent = "Listen";
         mcListenStyle(button, false);
     }
 
@@ -16128,8 +16124,6 @@ document.addEventListener("DOMContentLoaded", () => {
         });
         if (!parts.length) return;
         const token = mcSpeakToken;
-        button.classList.add("on");
-        button.lastChild.textContent = "Stop";
         mcListenStyle(button, true);
         /* iPhone only allows sound that starts from the tap itself, so unlock the player now */
         mcAudio.src = mcSilentClip();
@@ -16161,8 +16155,6 @@ document.addEventListener("DOMContentLoaded", () => {
         const chunks = mcSpeechChunks(bubble);
         if (!chunks.length) return;
         const token = mcSpeakToken;
-        button.classList.add("on");
-        button.lastChild.textContent = "Stop";
         mcListenStyle(button, true);
         const say = plain => {
             chunks.forEach((chunk, i) => {
@@ -16173,6 +16165,8 @@ document.addEventListener("DOMContentLoaded", () => {
                     const done = () => { if (token === mcSpeakToken) mcSpeakReset(button); };
                     u.onend = done;
                     u.onerror = done;
+                } else {
+                    u.onerror = () => { if (token === mcSpeakToken) mcSpeakReset(button); };
                 }
                 speechSynthesis.speak(u);
             });
