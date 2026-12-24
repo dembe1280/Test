@@ -5609,10 +5609,10 @@ document.addEventListener("DOMContentLoaded", () => {
     function applyGlassIntensity(value) {
         const intensity = Math.max(0, Math.min(100, Number(value) || 0));
         document.body.dataset.mcGlassIntensity = String(intensity);
-        document.body.style.setProperty("--mc-glass-blur", (8 + intensity * 0.42) + "px");
-        document.body.style.setProperty("--mc-glass-alpha", (0.035 + intensity * 0.0042).toFixed(3));
-        document.body.style.setProperty("--mc-glass-edge", (0.08 + intensity * 0.0065).toFixed(3));
-        document.body.style.setProperty("--mc-glass-shadow", (0.025 + intensity * 0.0018).toFixed(3));
+        document.body.style.setProperty("--mc-glass-blur", (intensity * 0.42) + "px");
+        document.body.style.setProperty("--mc-glass-alpha", (intensity * 0.0042).toFixed(3));
+        document.body.style.setProperty("--mc-glass-edge", (intensity * 0.0065).toFixed(3));
+        document.body.style.setProperty("--mc-glass-shadow", (intensity * 0.0018).toFixed(3));
         const slider = document.getElementById("glassIntensitySlider");
         const output = document.getElementById("glassIntensityValue");
         if (slider) slider.value = String(intensity);
