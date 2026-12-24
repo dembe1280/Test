@@ -5325,31 +5325,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
         wrapper.innerHTML = `
             <div class="welcome-content">
-                <div class="welcome-logo">M</div>
+                <div class="welcome-logo"><img src="logo.png" alt="Mastercommerce"></div>
+                <p class="welcome-intro">Mastercommerce is an educational platform designed to support learning at every level.</p>
                 <h1>What would you like to learn?</h1>
-                <p>Ask a question about Accounting, Economics or Mathematics - or just say "tell me a joke" to break the ice.</p>
+                <p>Ask questions, explore ideas and get clear, helpful guidance across a wide range of subjects and topics.</p>
                 <div class="subject-cards">
-                    <div class="subject-card">
-                        <div class="subject-letter">A</div>
-                        <div>
-                            <h3>Accounting</h3>
-                            <p>Financial accounting, management accounting, tax, auditing, IFRS and calculations.</p>
-                        </div>
-                    </div>
-                    <div class="subject-card">
-                        <div class="subject-letter">E</div>
-                        <div>
-                            <h3>Economics</h3>
-                            <p>Microeconomics, macroeconomics, policies, markets, essays and calculations.</p>
-                        </div>
-                    </div>
-                    <div class="subject-card">
-                        <div class="subject-letter">M</div>
-                        <div>
-                            <h3>Mathematics</h3>
-                            <p>Algebra, functions, statistics, probability, calculus and problem solving.</p>
-                        </div>
-                    </div>
+                    <div class="subject-card"><div class="subject-letter">01</div><div><h3>School &amp; higher education</h3><p>Support for school, TVET, college and university learning.</p></div></div>
+                    <div class="subject-card"><div class="subject-letter">02</div><div><h3>Research &amp; writing</h3><p>Explore topics, organise ideas and improve your writing.</p></div></div>
+                    <div class="subject-card"><div class="subject-letter">03</div><div><h3>Problem solving</h3><p>Work through calculations, coding and practical questions.</p></div></div>
                 </div>
             </div>
         `;
@@ -16212,22 +16195,82 @@ document.addEventListener("DOMContentLoaded", () => {
 
     /* adds a small "Listen" button under a finished answer */
     function mcAddActions(row) {
-        if (!mcCanSpeak || !row) return;
+        if (!row) return;
         const bubble = row.querySelector(".message");
         if (!bubble || bubble.querySelector(".msg-actions") || bubble.querySelector(".thinking")) return;
-        if ((bubble.textContent || "").trim().length < 20) return;
+        if ((bubble.textContent || "").trim().length < 2) return;
+        const icons = {
+            copy: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>',
+            up: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10v11H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3Z"/><path d="M7 10l5-7a2 2 0 0 1 2 2v5h4.5a2.5 2.5 0 0 1 2.4 3.2l-1.7 6A2.5 2.5 0 0 1 17.8 21H7"/></svg>',
+            down: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14V3H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h3Z"/><path d="M7 14l5 7a2 2 0 0 0 2-2v-5h4.5a2.5 2.5 0 0 0 2.4-3.2l-1.7-6A2.5 2.5 0 0 0 17.8 3H7"/></svg>',
+            listen: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5V14.5H8L13 18.5V5.5L8 9.5H4Z"/><path d="M16.5 9A4 4 0 0 1 16.5 15M19 6.5A8 8 0 0 1 19 17.5"/></svg>',
+            share: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3"/><path d="m7 8 5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>',
+            more: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>'
+        };
         const bar = document.createElement("div");
         bar.className = "msg-actions";
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "msg-listen";
-        mcListenStyle(button, false);
-        button.innerHTML = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true" style="width:16px;height:16px;flex:none;display:block"><path d="M4 9.5V14.5H8L13 18.5V5.5L8 9.5H4Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M16.5 9A4 4 0 0 1 16.5 15M19 6.5A8 8 0 0 1 19 17.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Listen</span>`;
-        button.addEventListener("click", () => mcSpeak(bubble, button));
-        bar.appendChild(button);
-        bubble.appendChild(bar);
+        bar.setAttribute("aria-label", "Answer actions");
+        const answerText = () => (bubble.innerText || bubble.textContent || "").replace(/\n{3,}/g, "\n\n").trim();
+        const makeButton = (title, svg, handler, extraClass = "") => {
+            const b = document.createElement("button");
+            b.type = "button"; b.className = "msg-action-btn " + extraClass;
+            b.title = title; b.setAttribute("aria-label", title); b.innerHTML = svg;
+            b.addEventListener("click", handler); bar.appendChild(b); return b;
+        };
+        const copyAnswer = async () => {
+            try {
+                const value = answerText();
+                if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(value);
+                else {
+                    const field = document.createElement("textarea");
+                    field.value = value; field.style.position = "fixed"; field.style.opacity = "0";
+                    document.body.appendChild(field); field.select();
+                    const copied = document.execCommand("copy"); field.remove();
+                    if (!copied) throw new Error("Copy failed");
+                }
+                if (typeof mcHint === "function") mcHint("Answer copied.");
+            } catch (e) { if (typeof mcHint === "function") mcHint("Could not copy this answer."); }
+        };
+        makeButton("Copy answer", icons.copy, copyAnswer);
+        let up, down;
+        const vote = (selected, other) => {
+            const wasSelected = selected.getAttribute("aria-pressed") === "true";
+            selected.setAttribute("aria-pressed", String(!wasSelected));
+            other.setAttribute("aria-pressed", "false");
+            if (typeof mcHint === "function") mcHint(wasSelected ? "Feedback cleared." : "Thank you for your feedback.");
+        };
+        up = makeButton("Good response", icons.up, () => vote(up, down));
+        down = makeButton("Poor response", icons.down, () => vote(down, up));
+        if (mcCanSpeak) {
+            const listen = makeButton("Read aloud", icons.listen, () => mcSpeak(bubble, listen), "msg-listen");
+            mcListenStyle(listen, false);
+        }
+        const shareAnswer = async () => {
+            try {
+                if (navigator.share) await navigator.share({ title: "Mastercommerce answer", text: answerText() });
+                else await copyAnswer();
+            } catch (e) {
+                if (e && e.name !== "AbortError" && typeof mcHint === "function") mcHint("Sharing is not available right now.");
+            }
+        };
+        makeButton("Share answer", icons.share, shareAnswer);
+        const wrap = document.createElement("div"); wrap.className = "msg-action-more-wrap";
+        const more = document.createElement("button");
+        more.type = "button"; more.className = "msg-action-btn"; more.title = "More options";
+        more.setAttribute("aria-label", "More options"); more.setAttribute("aria-expanded", "false"); more.innerHTML = icons.more;
+        const menu = document.createElement("div"); menu.className = "msg-action-menu"; menu.hidden = true;
+        const item = (label, fn) => {
+            const b = document.createElement("button"); b.type = "button"; b.textContent = label;
+            b.addEventListener("click", () => { menu.hidden = true; more.setAttribute("aria-expanded", "false"); fn(); });
+            menu.appendChild(b);
+        };
+        item("Copy response", copyAnswer); item("Share response", shareAnswer);
+        more.addEventListener("click", event => {
+            event.stopPropagation(); menu.hidden = !menu.hidden;
+            more.setAttribute("aria-expanded", String(!menu.hidden));
+        });
+        wrap.append(more, menu); bar.appendChild(wrap); bubble.appendChild(bar);
     }
-
     window.addEventListener("pagehide", () => { mcSpeakStop(); mcMicStop(); });
 
     function mcVoiceSettings() {
