@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="robots" content="noindex,nofollow">
-<title>Mastercommerce Dashboard</title><link rel="icon" href="favicon-48.png">
+<title>Mastercommerce Dashboard</title><link rel="icon" href="favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png"><link rel="icon" type="image/png" sizes="192x192" href="favicon-192.png"><link rel="apple-touch-icon" href="icon.PNG">
 <style>
 :root{--bg:#0a0b0d;--card:#111316;--line:#25282d;--text:#f3f4f6;--mute:#8d939d;--up:#35d07f;--down:#f87171}
 :root[data-theme=light]{--bg:#f6f6f7;--card:#fff;--line:#e4e5e8;--text:#111;--mute:#666c75;--up:#0f8a4d;--down:#c62f2f}
@@ -82,7 +82,23 @@ act(r.is_blocked?"Unblock":"Block",()=>admin("block_user",{user_id:r.user_id,blo
 act("Mute",()=>admin("mute_user",{user_id:r.user_id,muted:true}),"Mute this user?"),act("Unmute",()=>admin("mute_user",{user_id:r.user_id,muted:false}))])},
 async Reports(){list(await admin("reports"),r=>["reviewed","dismissed","actioned"].map(s=>act(s,()=>admin("review_report",{report_id:r.id,status:s}))))},
 async Bugs(){list(await admin("bugs"),r=>[act(r.done?"Reopen":"Resolve",()=>admin("resolve_bug",{bug_id:r.id,done:!r.done}))])},
-async Errors(){list(await admin("errors"))},
+async Errors(){
+const rows=await admin("errors");
+view(el("h2","Application errors"),el("p","Failed requests recorded by Mastercommerce. These are live records from the application usage log."));
+list(rows);
+view(el("h2","Database security findings"),el("p","Findings from the latest Supabase security review on 24 December 2026. These are audit findings, not necessarily application crashes. The figures below are a saved audit snapshot and do not update automatically."));
+const findings=[
+{level:"Review required",title:"4 anonymous SECURITY DEFINER function warnings",detail:"Supabase flagged four functions executable by anonymous users. Some public functions are intentional (public paper search, leaderboard and telemetry); each function still needs an individual access and input-validation review."},
+{level:"Review required",title:"31 authenticated SECURITY DEFINER function warnings",detail:"These functions are available to signed-in users. Admin and user-scoped functions were spot-checked, but all remaining functions need individual review. Do not revoke access in bulk."},
+{level:"Action needed",title:"Leaked password protection is disabled",detail:"Supabase Auth is not currently checking new passwords against known leaked-password lists. Enable this in Supabase Authentication → Settings → Password Security (plan eligibility applies)."},
+{level:"Protected / informational",title:"37 RLS-enabled tables have no policies",detail:"Direct table privileges for anon and authenticated were revoked on all 37 tables. The advisor still reports the structural condition, but ordinary client roles no longer have direct table access to those tables."},
+{level:"Performance",title:"Foreign-key indexes missing",detail:"The advisor reported foreign-key columns without supporting indexes. Review query patterns and add indexes where they improve joins and deletes."},
+{level:"Performance",title:"Unused indexes reported",detail:"Review index usage before removing anything. An index may be used infrequently but still be important for a critical query."},
+{level:"Schema review",title:"2 tables have no primary key",detail:"Review whether these tables need stable primary keys before making schema changes."}
+];
+for(const item of findings){const c=el("div",null,"card"),h=el("div",null,"head");h.append(el("b",item.level));c.append(h,el("h3",item.title),el("p",item.detail));view(c)}
+view(el("p","Security changes already applied: hardened search_path settings on 68 SECURITY DEFINER functions; restricted direct execution of trigger-only functions; limited several RPCs to signed-in users; and revoked direct client access to the 37 RLS tables without policies."));
+},
 async Learning(){const d=await call("learning-admin",{action:"stats",days:30}),L=d.learners||{},F=d.features||{},M=d.marking||{},I=d.index||{};
 const part=(title,rows)=>{view(el("h2",title));list(rows||[])};
 view(el("h2","Learners (last 30 days)"));numbers({"Signed up":L.signed_up||0,"Active":L.active||0,"Have exam dates":L.with_exam_dates||0,"Answers marked":M.marked||0,"Average mark":M.avg_pct==null?"-":M.avg_pct+"%","Quiz answers":M.quiz||0});
