@@ -5562,6 +5562,15 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function applyTheme(theme) {
+        const darkBackgrounds = ["charcoal","midnight","navy","forest","plum","burgundy"];
+        const selectedBackground = ["white","gray","pearl","slate","warm","cream","sand","peach","blue","sky","ice","green","mint","lavender","lilac","rose","pink","charcoal","midnight","navy","forest","plum","burgundy"].find(name =>
+            document.body.classList.contains(`background-${name}`)
+        ) || "white";
+        if (theme !== "dark" && darkBackgrounds.includes(selectedBackground)) {
+            document.body.classList.remove("dark");
+            applyBackground("white");
+            return;
+        }
         document.body.classList.toggle("dark", theme === "dark");
     }
 
