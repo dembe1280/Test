@@ -5527,6 +5527,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 document.body.classList.contains(`background-${name}`)
             ) || "white",
             customBackground: document.body.classList.contains("custom-background") ? document.body.style.getPropertyValue("--mc-custom-background") : "",
+            glassIntensity: Number(document.body.dataset.mcGlassIntensity || 60),
             font: ["small", "medium", "large"].find(name =>
                 document.body.classList.contains(`font-${name}`)
             ) || "medium",
@@ -5542,6 +5543,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!saved) {
             applyTheme("light");
             applyBackground("white");
+            applyGlassIntensity(60);
             applyFont("medium");
             return;
         }
@@ -5551,6 +5553,7 @@ document.addEventListener("DOMContentLoaded", () => {
             applyTheme(settings.theme || "light");
             applyBackground(settings.background || "white");
             if (settings.customBackground) applyCustomBackground(settings.customBackground);
+            applyGlassIntensity(settings.glassIntensity === undefined ? 60 : settings.glassIntensity);
             applyFont(settings.font || "medium");
 
             if (settings.reducedMotion) {
@@ -5603,6 +5606,19 @@ document.addEventListener("DOMContentLoaded", () => {
         if (picker) picker.value = colour;
     }
 
+    function applyGlassIntensity(value) {
+        const intensity = Math.max(0, Math.min(100, Number(value) || 0));
+        document.body.dataset.mcGlassIntensity = String(intensity);
+        document.body.style.setProperty("--mc-glass-blur", (8 + intensity * 0.42) + "px");
+        document.body.style.setProperty("--mc-glass-alpha", (0.035 + intensity * 0.0042).toFixed(3));
+        document.body.style.setProperty("--mc-glass-edge", (0.08 + intensity * 0.0065).toFixed(3));
+        document.body.style.setProperty("--mc-glass-shadow", (0.025 + intensity * 0.0018).toFixed(3));
+        const slider = document.getElementById("glassIntensitySlider");
+        const output = document.getElementById("glassIntensityValue");
+        if (slider) slider.value = String(intensity);
+        if (output) output.textContent = intensity + "%";
+    }
+
     function applyFont(font) {
         ["small", "medium", "large"].forEach(name => {
             document.body.classList.remove(`font-${name}`);
@@ -5623,6 +5639,14 @@ document.addEventListener("DOMContentLoaded", () => {
             saveSettings();
         });
     });
+
+    const glassIntensitySlider = document.getElementById("glassIntensitySlider");
+    if (glassIntensitySlider) {
+        glassIntensitySlider.addEventListener("input", () => {
+            applyGlassIntensity(glassIntensitySlider.value);
+            saveSettings();
+        });
+    }
 
     const customBackgroundPicker = document.getElementById("customBackgroundColour");
     if (customBackgroundPicker) {
@@ -5654,6 +5678,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         applyTheme("light");
         applyBackground("white");
+        applyGlassIntensity(60);
         applyFont("medium");
 
         document.body.classList.remove("reduced-motion");
