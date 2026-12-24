@@ -223,12 +223,18 @@
     var list = el("div");
     s.box.append(search, list);
     var seq = 0, timer = null;
+    list.append(note("Type at least 3 letters to search for a learner."));
     async function load() {
+      var query = search.value.trim();
       var mine = ++seq;
       list.textContent = "";
-      list.append(note("Loading..."));
+      if (query.length < 3) {
+        list.append(note("Type at least 3 letters to search for a learner."));
+        return;
+      }
+      list.append(note("Searching..."));
       try {
-        var rows = await run(db().rpc("mc_inbox_members", { q: search.value.trim() }));
+        var rows = await run(db().rpc("mc_inbox_members", { q: query }));
         if (s.stale() || mine !== seq) return;
         list.textContent = "";
         if (!rows.length) { list.append(el("div", "cm-empty", "No learners found.")); return; }
@@ -247,7 +253,6 @@
       } catch (e) { if (!s.stale() && mine === seq) { list.textContent = ""; list.append(note(friendly(e))); } }
     }
     search.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(load, 250); });
-    load();
   }
 
   /* ---------- one private chat ---------- */
