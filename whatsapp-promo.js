@@ -58,7 +58,7 @@
     var ws = document.getElementById("welcomeScreen");
     var inp = document.querySelector(".input-area");
     var visible = ws && ws.offsetParent !== null && ws.style.display !== "none" && !document.querySelector(".message-row");
-    var sub = visible && ws.querySelector(".welcome-content");
+    var sub = visible && (ws.querySelector(".welcome-content p") || ws.querySelector(".ink-underline"));
     if (!visible || !inp || !sub) { card.classList.remove("is-open"); return; }
     var top = sub.getBoundingClientRect().bottom, bottom = inp.getBoundingClientRect().top;
     if (bottom - top < 90) { card.classList.remove("is-open"); return; }   // not enough room (tiny / landscape screens)
