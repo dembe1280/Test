@@ -5608,7 +5608,7 @@ document.addEventListener("DOMContentLoaded", () => {
     resetSettingsButton.addEventListener("click", () => {
         document.body.classList.remove(
             "dark",
-            "background-white", "background-gray", "background-pearl", "background-slate", "background-warm", "background-cream", "background-sand", "background-peach", "background-blue", "background-sky", "background-ice", "background-green", "background-mint", "background-lavender", "background-lilac", "background-rose", "background-pink"
+            "background-white", "background-gray", "background-pearl", "background-slate", "background-warm", "background-cream", "background-sand", "background-peach", "background-blue", "background-sky", "background-ice", "background-green", "background-mint", "background-lavender", "background-lilac", "background-rose", "background-pink",
             "font-small", "font-medium", "font-large",
             "reduced-motion"
         );
