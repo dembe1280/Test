@@ -1,102 +1,215 @@
-/* Mastercommerce themes, chosen in Settings. Load AFTER script.js and menu.js.
-   "Classic" is the original look: with it, nothing on the page is changed.
-   Liquid Glass is a web version of the glass style (blur, colour lift, bright edges). */
+/* Mastercommerce theme system.
+   Refined, restrained themes with a practical Liquid Glass option.
+   Loaded after script.js and menu.js. */
 (function () {
   "use strict";
+
   var KEY = "mc_theme";
-  var THEMES = [["classic", "Classic"], ["glass", "Liquid Glass"], ["paper", "Paper"], ["midnight", "Midnight"], ["ocean", "Ocean"]];
+  var THEMES = [
+    ["classic", "Classic"],
+    ["glass", "Liquid Glass"],
+    ["paper", "Paper"],
+    ["midnight", "Midnight"],
+    ["ocean", "Ocean"]
+  ];
 
-  /* solid colour themes: page, panel, text, border, accent, accent text */
+  /* page, surface, text, border, accent, accent text */
   var PALETTES = {
-    paper: ["#f6f0e4", "#fffaf0", "#2b2418", "#e0d5c0", "#7a4b1f", "#ffffff"],
-    midnight: ["#05060f", "#12142a", "#e9eaff", "#282c52", "#8b8cff", "#0a0a1a"],
-    ocean: ["#04202b", "#0a3342", "#e3fbff", "#17596c", "#2dd4bf", "#03211d"]
+    paper: ["#f4f2ed", "#fbfaf7", "#292824", "#e5e1d8", "#55534d", "#ffffff"],
+    midnight: ["#111214", "#1b1d20", "#f2f2ef", "#303338", "#d8d9d5", "#171819"],
+    ocean: ["#edf2f3", "#f8fbfb", "#1d2b30", "#d8e1e3", "#49636a", "#ffffff"]
   };
-  var SHEETS = [".mct", ".mcp", ".mch"], BOXES = [".settings-box", ".modal-box", ".mn-sheet", ".mp-card", ".plus-menu", ".wa-card"];
 
-  function on(t, list) { return list.map(function (s) { return 'body[data-mc-theme="' + t + '"] ' + s; }).join(","); }
+  var SHEETS = [".mct", ".mcp", ".mch"];
+  var BOXES = [".settings-box", ".modal-box", ".mn-sheet", ".mp-card", ".plus-menu", ".wa-card"];
 
-  function solid(t) {
-    var p = PALETTES[t], b = 'body[data-mc-theme="' + t + '"]';
-    return b + "," + on(t, [".main", ".chat-area"].concat(SHEETS)) + "{background:" + p[0] + "!important;color:" + p[2] + "!important}" +
-      on(t, [".header", ".sidebar"].concat(BOXES)) + "{background:" + p[1] + "!important;color:" + p[2] + "!important;border-color:" + p[3] + "!important}" +
-      on(t, [".input-area"]) + "{background:transparent!important}" +
-      on(t, [".input-wrapper", ".message.user-message", ".mc-att"]) + "{background:" + p[1] + "!important;color:" + p[2] + "!important;border:1px solid " + p[3] + "!important}" +
-      on(t, ["#questionInput"]) + "{color:" + p[2] + "!important}" +
-      on(t, [".send-button", ".mct-main", ".mcp-main"]) + "{background:" + p[4] + "!important;color:" + p[5] + "!important;border-color:" + p[4] + "!important}";
+  function scoped(theme, selectors) {
+    return selectors.map(function (selector) {
+      return 'body[data-mc-theme="' + theme + '"] ' + selector;
+    }).join(",");
+  }
+
+  function solid(theme) {
+    var palette = PALETTES[theme];
+    var root = 'body[data-mc-theme="' + theme + '"]';
+    return root + "," + scoped(theme, [".main", ".chat-area"].concat(SHEETS)) +
+      "{background:" + palette[0] + "!important;color:" + palette[2] + "!important}" +
+      scoped(theme, [".header", ".sidebar"].concat(BOXES)) +
+      "{background:" + palette[1] + "!important;color:" + palette[2] +
+      "!important;border-color:" + palette[3] + "!important}" +
+      scoped(theme, [".input-area"]) + "{background:transparent!important}" +
+      scoped(theme, [".input-wrapper", ".message.user-message", ".mc-att", ".subject-card", ".example-box"]) +
+      "{background:" + palette[1] + "!important;color:" + palette[2] +
+      "!important;border:1px solid " + palette[3] + "!important}" +
+      scoped(theme, ["#questionInput"]) + "{color:" + palette[2] + "!important}" +
+      scoped(theme, [".send-button", ".mct-main", ".mcp-main"]) +
+      "{background:" + palette[4] + "!important;color:" + palette[5] +
+      "!important;border-color:" + palette[4] + "!important}";
   }
 
   var G = 'body[data-mc-theme="glass"]';
-  var GLASS_PANELS = [".header", ".sidebar", ".input-wrapper", ".message.user-message", ".mc-att", ".mct-btn:not(.mct-main)", ".mcp-btn:not(.mcp-main)"].concat(BOXES);
+  var GLASS_SURFACES = [
+    ".header", ".sidebar", ".input-wrapper", ".message.user-message",
+    ".mc-att", ".subject-card", ".example-box", ".settings-box",
+    ".modal-box", ".mn-sheet", ".mp-card", ".plus-menu", ".wa-card",
+    ".mct-btn:not(.mct-main)", ".mcp-btn:not(.mcp-main)"
+  ];
+
   var glass =
-    /* a soft coloured backdrop, so the glass has something to bend light from */
-    G + "{background:radial-gradient(55% 40% at 8% 10%,#ffb8d9 0,transparent 70%),radial-gradient(60% 45% at 95% 18%,#9fd2ff 0,transparent 70%),radial-gradient(70% 50% at 25% 85%,#b9a8ff 0,transparent 70%),radial-gradient(55% 40% at 90% 90%,#a8f0d8 0,transparent 70%),#eef0f8!important;background-attachment:fixed!important}" +
-    G + ".dark{background:radial-gradient(55% 40% at 8% 10%,#6d2457 0,transparent 70%),radial-gradient(60% 45% at 95% 18%,#14497a 0,transparent 70%),radial-gradient(70% 50% at 25% 85%,#3b2a7d 0,transparent 70%),radial-gradient(55% 40% at 90% 90%,#0f5a4a 0,transparent 70%),#0a0b12!important}" +
-    on("glass", [".main", ".chat-area", ".input-area", "#app"]) + "{background:transparent!important}" +
-    on("glass", SHEETS) + "{background:rgba(238,240,248,.72)!important;-webkit-backdrop-filter:blur(36px) saturate(190%);backdrop-filter:blur(36px) saturate(190%)}" +
-    on("glass", GLASS_PANELS) + "{background:linear-gradient(135deg,rgba(255,255,255,.62),rgba(255,255,255,.22) 45%,rgba(255,255,255,.4))!important;" +
-      "-webkit-backdrop-filter:blur(22px) saturate(190%) brightness(1.06);backdrop-filter:blur(22px) saturate(190%) brightness(1.06);" +
-      "border:1px solid rgba(255,255,255,.65)!important;box-shadow:inset 0 1.5px 1px rgba(255,255,255,.95),inset 0 -1px 1px rgba(255,255,255,.45),inset 0 0 14px rgba(255,255,255,.28),0 10px 30px rgba(40,40,90,.16)!important}" +
-    on("glass", [".header"]) + "{margin:8px 10px 0;border-radius:28px}" +
-    on("glass", [".message.user-message", ".mct-btn", ".mcp-btn"]) + "{border-radius:22px!important}" +
-    on("glass", [".send-button", ".mct-main", ".mcp-main"]) + "{background:linear-gradient(160deg,rgba(60,60,72,.92),rgba(12,12,18,.92))!important;color:#fff!important;box-shadow:inset 0 1px 1px rgba(255,255,255,.55),0 6px 16px rgba(20,20,50,.3)!important}" +
-    G + " button:active{transform:scale(.96);transition:transform .12s}" +
-    G + ".dark .mct," + G + ".dark .mcp," + G + ".dark .mch{background:rgba(10,11,18,.74)!important}" +
-    GLASS_PANELS.map(function (s) { return G + ".dark " + s; }).join(",") +
-      "{background:linear-gradient(135deg,rgba(255,255,255,.16),rgba(255,255,255,.04) 45%,rgba(255,255,255,.09))!important;border-color:rgba(255,255,255,.2)!important;" +
-      "box-shadow:inset 0 1.5px 1px rgba(255,255,255,.32),inset 0 0 14px rgba(255,255,255,.06),0 10px 30px rgba(0,0,0,.45)!important}" +
-    /* menus and pop-ups sit over text, so they stay more solid */
-    on("glass", [".sidebar", ".settings-box", ".modal-box", ".mn-sheet", ".mp-card", ".plus-menu"]) + "{background-color:rgba(255,255,255,.72)!important}" +
-    [".sidebar", ".settings-box", ".modal-box", ".mn-sheet", ".mp-card", ".plus-menu"].map(function (s) { return G + ".dark " + s; }).join(",") + "{background-color:rgba(20,21,30,.8)!important}" +
-    "@media (prefers-reduced-transparency:reduce){" + on("glass", GLASS_PANELS) + "{background:#fff!important}" +
-      GLASS_PANELS.map(function (s) { return G + ".dark " + s; }).join(",") + "{background:#1c1c22!important}}";
+    /* Neutral light canvas: no rainbow gradients or coloured glow. */
+    G + "{background:radial-gradient(ellipse at 50% 0%,#ffffff 0%,#f4f4f2 68%,#eeeeec 100%)!important;background-attachment:fixed!important;color:#202124!important}" +
+    G + ".dark{background:radial-gradient(ellipse at 50% 0%,#202124 0%,#141518 68%,#101114 100%)!important}" +
+    scoped("glass", [".main", ".chat-area", ".input-area", "#app"]) +
+      "{background:transparent!important}" +
+    scoped("glass", SHEETS) +
+      "{background:rgba(250,250,249,.76)!important;-webkit-backdrop-filter:blur(28px) saturate(125%);backdrop-filter:blur(28px) saturate(125%);border-color:rgba(30,30,30,.07)!important}" +
+    scoped("glass", GLASS_SURFACES) +
+      "{background:rgba(255,255,255,.68)!important;-webkit-backdrop-filter:blur(22px) saturate(125%);backdrop-filter:blur(22px) saturate(125%);border:1px solid rgba(35,35,35,.08)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.82),0 8px 24px rgba(25,25,25,.055)!important;color:#202124!important}" +
+    scoped("glass", [".header"]) +
+      "{margin:8px 10px 0;border-radius:18px;min-height:60px;height:60px}" +
+    scoped("glass", [".sidebar"]) +
+      "{background:rgba(250,250,249,.82)!important;border-right:1px solid rgba(35,35,35,.08)!important}" +
+    scoped("glass", [".message.user-message"]) +
+      "{background:rgba(235,235,232,.82)!important;border-color:rgba(30,30,30,.045)!important;border-radius:18px!important;box-shadow:none!important}" +
+    scoped("glass", [".message.assistant-message"]) +
+      "{background:transparent!important;box-shadow:none!important;border:0!important}" +
+    scoped("glass", [".input-wrapper"]) +
+      "{border-radius:22px!important;box-shadow:0 10px 32px rgba(20,20,20,.09),inset 0 1px 0 rgba(255,255,255,.9)!important}" +
+    scoped("glass", [".send-button", ".mct-main", ".mcp-main"]) +
+      "{background:#242526!important;color:#fff!important;border:1px solid #242526!important;box-shadow:0 2px 5px rgba(0,0,0,.12)!important}" +
+    scoped("glass", [".icon-button:hover", ".menu-button:hover", ".nav-item:hover", ".sidebar-action:hover"]) +
+      "{background:rgba(0,0,0,.055)!important}" +
+    G + " button{transition:background-color .18s ease,border-color .18s ease,box-shadow .18s ease,transform .18s ease}" +
+    G + " button:active{transform:scale(.98)}" +
+
+    /* Dark Liquid Glass follows the app's existing dark-mode setting. */
+    G + ".dark," + G + ".dark .main," + G + ".dark .chat-area," +
+    scoped("glass", SHEETS) +
+      "{color:#f1f1ef!important}" +
+    G + ".dark .mct," + G + ".dark .mcp," + G + ".dark .mch" +
+      "{background:rgba(24,25,28,.78)!important;color:#f1f1ef!important}" +
+    GLASS_SURFACES.map(function (selector) {
+      return G + ".dark " + selector;
+    }).join(",") +
+      "{background:rgba(35,36,40,.68)!important;border-color:rgba(255,255,255,.09)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 8px 24px rgba(0,0,0,.18)!important;color:#f1f1ef!important}" +
+    G + ".dark .message.user-message" +
+      "{background:rgba(52,53,57,.82)!important;border-color:rgba(255,255,255,.06)!important}" +
+    G + ".dark .message.assistant-message{background:transparent!important;box-shadow:none!important}" +
+    G + ".dark .input-wrapper{background:rgba(35,36,40,.82)!important}" +
+    G + ".dark .send-button," + G + ".dark .mct-main," + G + ".dark .mcp-main" +
+      "{background:#f1f1ef!important;color:#202124!important;border-color:#f1f1ef!important}" +
+    [".sidebar", ".settings-box", ".modal-box", ".mn-sheet", ".mp-card", ".plus-menu"].map(function (selector) {
+      return G + ".dark " + selector;
+    }).join(",") +
+      "{background-color:rgba(25,26,29,.94)!important}" +
+    "@media(prefers-reduced-transparency:reduce){" +
+      scoped("glass", GLASS_SURFACES) + "{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:#fafaf9!important}" +
+      GLASS_SURFACES.map(function (selector) {
+        return G + ".dark " + selector;
+      }).join(",") + "{background:#242529!important}}";
 
   var chosen = "classic";
-  try { chosen = localStorage.getItem(KEY) || "classic"; } catch (e) {}
+  try {
+    chosen = localStorage.getItem(KEY) || "classic";
+  } catch (error) {}
 
   function savedDark() {
-    try { return JSON.parse(localStorage.getItem("mastercommerceSettings") || "{}").theme === "dark"; } catch (e) { return false; }
+    try {
+      return JSON.parse(localStorage.getItem("mastercommerceSettings") || "{}").theme === "dark";
+    } catch (error) {
+      return false;
+    }
   }
-  var buttons = [], hint = null;
+
+  var buttons = [];
+  var hint = null;
+
   function apply(id) {
-    if (!THEMES.some(function (t) { return t[0] === id; })) id = "classic";
-    var before = chosen; chosen = id;
+    if (!THEMES.some(function (theme) { return theme[0] === id; })) id = "classic";
+    var previous = chosen;
+    chosen = id;
+
     if (id === "classic") document.body.removeAttribute("data-mc-theme");
     else document.body.setAttribute("data-mc-theme", id);
-    if (id === "midnight" || id === "ocean") document.body.classList.add("dark");
-    else if (id === "paper") document.body.classList.remove("dark");
-    else if (PALETTES[before]) document.body.classList.toggle("dark", savedDark());
-    buttons.forEach(function (b) { b.classList.toggle("on", b.value === id); b.setAttribute("aria-pressed", String(b.value === id)); });
+
+    if (id === "midnight") document.body.classList.add("dark");
+    else if (id === "ocean" || id === "paper") document.body.classList.remove("dark");
+    else if (id === "glass" || PALETTES[previous]) {
+      document.body.classList.toggle("dark", savedDark());
+    }
+
+    buttons.forEach(function (button) {
+      var active = button.value === id;
+      button.classList.toggle("on", active);
+      button.setAttribute("aria-pressed", String(active));
+    });
+
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", PALETTES[id] ? PALETTES[id][1] : document.body.classList.contains("dark") ? "#101010" : "#ffffff");
-    if (hint) hint.textContent = PALETTES[id] ? "This theme sets its own colours. Choose Classic to use Light, Dark and Background." : "";
+    if (meta) {
+      var colour = id === "glass"
+        ? (document.body.classList.contains("dark") ? "#17181b" : "#f4f4f2")
+        : PALETTES[id] ? PALETTES[id][1]
+        : document.body.classList.contains("dark") ? "#101010" : "#ffffff";
+      meta.setAttribute("content", colour);
+    }
+
+    if (hint) {
+      hint.textContent = id === "glass"
+        ? "A calm, translucent finish with light and dark mode support."
+        : PALETTES[id]
+          ? "A coordinated colour scheme. Choose Classic to use your normal appearance settings."
+          : "";
+    }
   }
 
   function addSettings() {
     var box = document.querySelector("#settingsModal .settings-box");
     if (!box || document.getElementById("mcThemeGroup")) return;
-    var group = document.createElement("div"); group.className = "setting-group"; group.id = "mcThemeGroup";
-    var label = document.createElement("label"); label.textContent = "Theme"; group.appendChild(label);
-    var row = document.createElement("div"); row.className = "setting-buttons"; group.appendChild(row);
-    THEMES.forEach(function (t) {
-      var b = document.createElement("button"); b.type = "button"; b.value = t[0]; b.textContent = t[1];
-      b.addEventListener("click", function () {
-        try { localStorage.setItem(KEY, t[0]); } catch (e) {}
-        apply(t[0]);
+
+    var group = document.createElement("div");
+    group.className = "setting-group";
+    group.id = "mcThemeGroup";
+
+    var label = document.createElement("label");
+    label.textContent = "Theme";
+    group.appendChild(label);
+
+    var row = document.createElement("div");
+    row.className = "setting-buttons";
+    group.appendChild(row);
+
+    THEMES.forEach(function (theme) {
+      var button = document.createElement("button");
+      button.type = "button";
+      button.value = theme[0];
+      button.textContent = theme[1];
+      button.addEventListener("click", function () {
+        try { localStorage.setItem(KEY, theme[0]); } catch (error) {}
+        apply(theme[0]);
       });
-      buttons.push(b); row.appendChild(b);
+      buttons.push(button);
+      row.appendChild(button);
     });
-    hint = document.createElement("p"); hint.style.cssText = "font-size:12.5px;opacity:.7;margin:6px 0 0"; group.appendChild(hint);
+
+    hint = document.createElement("p");
+    hint.style.cssText = "font-size:12.5px;opacity:.7;margin:6px 0 0;line-height:1.45";
+    group.appendChild(hint);
+
     var first = box.querySelector(".setting-group");
-    if (first) box.insertBefore(group, first); else box.appendChild(group);
+    if (first) box.insertBefore(group, first);
+    else box.appendChild(group);
   }
 
-  var style = document.createElement("style"); style.id = "mcThemeStyle";
-  style.textContent = "#mcThemeGroup button.on{outline:2px solid currentColor;outline-offset:1px;font-weight:700}" +
-    Object.keys(PALETTES).map(solid).join("") + glass +
-    /* the logo has a white square behind it: round its corners */
-    "body[data-mc-theme] .brand-mark,body[data-mc-theme] .sidebar-logo{background:#fff!important;border-radius:12px!important;overflow:hidden}" +
-    "body[data-mc-theme] .welcome-logo img{border-radius:12px}";
+  var style = document.createElement("style");
+  style.id = "mcThemeStyle";
+  style.textContent =
+    "#mcThemeGroup button{border:1px solid rgba(128,128,128,.22);border-radius:10px;padding:9px 12px;background:transparent;color:inherit}" +
+    "#mcThemeGroup button.on{outline:2px solid currentColor;outline-offset:1px;font-weight:650}" +
+    Object.keys(PALETTES).map(solid).join("") +
+    glass +
+    "body[data-mc-theme] .brand-mark,body[data-mc-theme] .sidebar-logo{background:#fff!important;border-radius:10px!important;overflow:hidden}" +
+    "body[data-mc-theme] .welcome-logo img{border-radius:10px}";
+
   document.head.appendChild(style);
   addSettings();
   apply(chosen);
