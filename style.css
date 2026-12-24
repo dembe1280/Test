@@ -2658,3 +2658,20 @@ body.dark .msg-listen.on {
 }
 
 body.dark .mc-hist-open, body.dark .mc-hist-del, body.dark .mc-userbox { color: #eeeeee; }
+
+
+/* Keep the composer anchored to the visible browser viewport on mobile.
+   Installed standalone app keeps its existing container-based positioning. */
+@media (max-width: 768px) {
+    .input-area {
+        position: fixed;
+        bottom: max(12px, env(safe-area-inset-bottom, 0px));
+    }
+}
+
+@media (max-width: 768px) and (display-mode: standalone) {
+    .input-area {
+        position: absolute;
+        bottom: var(--input-bottom);
+    }
+}
