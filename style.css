@@ -2675,3 +2675,29 @@ body.dark .mc-hist-open, body.dark .mc-hist-del, body.dark .mc-userbox { color: 
         bottom: var(--input-bottom);
     }
 }
+
+
+/* Professional brand marks and assistant response actions */
+.sidebar-logo img,.modal-logo img{display:block;width:100%;height:100%;object-fit:contain}
+.sidebar-logo,.modal-logo{overflow:hidden}
+.welcome-screen{padding-top:52px}
+.welcome-logo{width:76px;height:76px;margin-bottom:28px;border-radius:20px;overflow:hidden;background:transparent}
+.welcome-logo img{display:block;width:100%;height:100%;object-fit:contain}
+.welcome-intro{max-width:680px;margin:0 auto 12px;color:#626262;font-size:15px;line-height:1.6;font-weight:500}
+.welcome-content h1{font-size:clamp(27px,3.8vw,40px);letter-spacing:-1.1px}
+.welcome-content>p:not(.welcome-intro){max-width:620px;margin-top:12px}
+.msg-actions{display:flex;align-items:center;gap:7px;margin-top:15px;position:relative;flex-wrap:wrap}
+.msg-action-btn{width:38px;height:36px;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:9px;background:transparent;color:#686868;cursor:pointer;transition:background .15s ease,color .15s ease}
+.msg-action-btn:hover,.msg-action-btn[aria-pressed="true"]{background:rgba(128,128,128,.13);color:var(--text,#171717)}
+.msg-action-btn svg{width:22px;height:22px;display:block;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.msg-action-btn.msg-listen{width:38px;height:36px;padding:0;border:0;border-radius:9px;background:transparent}
+.msg-action-btn.msg-listen.on{background:rgba(128,128,128,.16);color:var(--text,#171717)}
+.msg-action-more-wrap{position:relative}
+.msg-action-menu{position:absolute;z-index:20;left:0;bottom:calc(100% + 7px);min-width:180px;padding:6px;border:1px solid rgba(128,128,128,.25);border-radius:12px;background:var(--surface,#fff);box-shadow:0 8px 28px rgba(0,0,0,.12)}
+.msg-action-menu[hidden]{display:none}
+.msg-action-menu button{display:block;width:100%;padding:10px 12px;border:0;border-radius:8px;background:transparent;color:inherit;text-align:left;font:inherit;font-size:13px;cursor:pointer}
+.msg-action-menu button:hover{background:rgba(128,128,128,.12)}
+@media(max-width:600px){.welcome-screen{padding:34px 18px 130px}.welcome-logo{width:66px;height:66px;margin-bottom:22px}.welcome-intro{font-size:14px}.msg-actions{gap:3px}}
+body.dark .msg-action-btn{color:#aaa}
+body.dark .msg-action-btn:hover,body.dark .msg-action-btn[aria-pressed="true"]{color:#fff}
+body.dark .msg-action-menu{background:#202020;border-color:#414141}
