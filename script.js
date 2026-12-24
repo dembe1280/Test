@@ -5523,7 +5523,7 @@ document.addEventListener("DOMContentLoaded", () => {
     function saveSettings() {
         const settings = {
             theme: document.body.classList.contains("dark") ? "dark" : "light",
-            background: ["white", "gray", "warm", "blue", "green", "lavender"].find(name =>
+            background: ["white","gray","pearl","slate","warm","cream","sand","peach","blue","sky","ice","green","mint","lavender","lilac","rose","pink"].find(name =>
                 document.body.classList.contains(`background-${name}`)
             ) || "white",
             font: ["small", "medium", "large"].find(name =>
@@ -5566,7 +5566,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function applyBackground(background) {
-        ["white", "gray", "warm", "blue", "green", "lavender"].forEach(name => {
+        ["white","gray","pearl","slate","warm","cream","sand","peach","blue","sky","ice","green","mint","lavender","lilac","rose","pink"].forEach(name => {
             document.body.classList.remove(`background-${name}`);
         });
         document.body.classList.add(`background-${background}`);
@@ -5608,8 +5608,7 @@ document.addEventListener("DOMContentLoaded", () => {
     resetSettingsButton.addEventListener("click", () => {
         document.body.classList.remove(
             "dark",
-            "background-white", "background-gray", "background-warm",
-            "background-blue", "background-green", "background-lavender",
+            "background-white", "background-gray", "background-pearl", "background-slate", "background-warm", "background-cream", "background-sand", "background-peach", "background-blue", "background-sky", "background-ice", "background-green", "background-mint", "background-lavender", "background-lilac", "background-rose", "background-pink"
             "font-small", "font-medium", "font-large",
             "reduced-motion"
         );
