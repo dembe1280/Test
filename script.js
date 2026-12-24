@@ -4352,7 +4352,7 @@ document.addEventListener("DOMContentLoaded", () => {
     try { localStorage.removeItem("mastercommerce-ai-local-config-v1"); } catch (e) { /* storage blocked */ }
 
     /* How answers must be laid out. The app draws these as clean tables and proper maths notation. */
-    const MC_MATH_RULE = "MATHS NOTATION: the app draws LaTeX as proper mathematical notation, so write every fraction, power, root, subscript and formula in LaTeX: inline inside $...$ and each displayed equation on its own line inside $$...$$. Example: $$\\text{Interest} = \\frac{P \\times r \\times t}{100}$$ and $$FV = PV \\times (1 + i)^{n}$$. Use real symbols (×, ÷, ≈, ≤, ≥, ≠, ±, √, ∑, →, %) and never * for times or ^ for powers outside LaTeX. Put every equation or step on its own line. Write rand amounts as R1 250 000 (a space as thousands separator).";
+    const MC_MATH_RULE = "MATHS NOTATION (apply this to mathematics questions and mathematical calculations): the app draws LaTeX as proper mathematical notation, so write every fraction, power, root, subscript and formula in LaTeX: inline inside $...$ and each displayed equation on its own line inside $$...$$. Example: $$\\text{Interest} = \\frac{P \\times r \\times t}{100}$$ and $$FV = PV \\times (1 + i)^{n}$$. Use real symbols (×, ÷, ≈, ≤, ≥, ≠, ±, √, ∑, →, %) and never * for times or ^ for powers outside LaTeX. Put every equation or step on its own line. Write rand amounts as R1 250 000 (a space as thousands separator).";
 
     const MC_ACCT_RULE = "ACCOUNTING LAYOUT (this overrides the one-line rule above): whenever the question asks you to journalise, prepare, draw, show, complete or present a journal, ledger account (T-account), trial balance, bank reconciliation, depreciation or any other schedule, income statement or statement of profit or loss, statement of financial position (balance sheet), statement of changes in equity, cash flow statement, budget or any similar statement, ALWAYS draw it as a Markdown table, one row per line, never as running text and never as a single compact line. " +
       "Rules: (1) Put a bold title line above every table with the entity, the document and the date, for example **Mpho Traders: General Journal for January 2026**. " +
@@ -16314,7 +16314,7 @@ document.addEventListener("DOMContentLoaded", () => {
         try { greeted = !!localStorage.getItem(key); } catch (e) { /* storage blocked */ }
         if (!greeted) {
             try { localStorage.setItem(key, "1"); } catch (e) { /* ignore */ }
-            return [`Hey ${n}, welcome to Mastercommerce!`, "What would you like to learn today? Ask about Accounting, Economics or Mathematics."];
+            return [`Hey ${n}, welcome to Mastercommerce!`, "What would you like to do today? Ask me anything, learn, create, research or solve a problem."];
         }
         const h = new Date().getHours();
         const part = h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
