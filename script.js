@@ -5326,7 +5326,7 @@ document.addEventListener("DOMContentLoaded", () => {
         wrapper.innerHTML = `
             <div class="welcome-content">
                 <div class="welcome-logo"><img src="logo.png" alt="Mastercommerce"></div>
-                <p class="welcome-intro">Mastercommerce is an educational platform designed to support learning at every level.</p>
+                
                 <h1>What would you like to learn?</h1>
                 <p>Ask questions, explore ideas and get clear, helpful guidance across a wide range of subjects and topics.</p>
                 <div class="subject-cards">
