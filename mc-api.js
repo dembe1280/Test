@@ -120,6 +120,7 @@
       '<div style="background:#fff;color:#111;border-radius:14px;padding:22px;width:100%;max-width:360px;margin:auto">' +
       '<h3 id="mc-title" style="margin:0 0 6px;font-size:20px"></h3>' +
       '<p id="mc-msg" style="margin:0 0 14px;font-size:14px;color:#555;line-height:1.4"></p>' +
+      '<div id="mc-social" hidden></div>' +
       '<div id="mc-names">' +
       '<input id="mc-first" type="text" autocomplete="given-name" placeholder="Name" style="' + field + '">' +
       '<input id="mc-last" type="text" autocomplete="family-name" placeholder="Surname" style="' + field + '">' +
@@ -155,6 +156,7 @@
       if (!keepMessage && message) { $("mc-msg").style.color = "#555"; }
     }
     setMode(mode);
+    addSocialButtons($("mc-social"), say);
     if (message) { $("mc-msg").textContent = message; $("mc-msg").style.color = "#555"; }
 
     function busy(on) {
@@ -236,6 +238,49 @@
     });
     box.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); submit(); } });
     setTimeout(function () { var f = mode === "signup" ? $("mc-first") : $("mc-email"); if (f) f.focus(); }, 50);
+  }
+
+  /* "Continue with Google / Apple". A button only appears once that provider is switched on in Supabase,
+     so learners never tap one that leads to an error page. */
+  var providersAsked = null;
+  function enabledProviders() {
+    if (!providersAsked) {
+      providersAsked = fetch(SUPABASE_URL + "/auth/v1/settings", { headers: { apikey: SUPABASE_KEY } })
+        .then(function (r) { if (!r.ok) throw new Error("settings"); return r.json(); })
+        .then(function (s) { return (s && s.external) || {}; })
+        .catch(function () { providersAsked = null; return {}; });
+    }
+    return providersAsked;
+  }
+  function addSocialButtons(holder, say) {
+    if (!sb || !holder) return;
+    enabledProviders().then(function (on) {
+      var list = [["google", "Google"], ["apple", "Apple"]].filter(function (p) { return on[p[0]] === true; });
+      if (!list.length) return;
+      list.forEach(function (p) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.textContent = "Continue with " + p[1];
+        b.style.cssText = "width:100%;padding:12px;margin-bottom:10px;font-size:16px;font-weight:600;border-radius:8px;cursor:pointer;" +
+          (p[0] === "apple" ? "background:#000;color:#fff;border:1px solid #000" : "background:#fff;color:#1f1f1f;border:1px solid #747775");
+        b.addEventListener("click", async function () {
+          b.disabled = true;
+          try {
+            var r = await sb.auth.signInWithOAuth({ provider: p[0], options: { redirectTo: window.location.origin + window.location.pathname } });
+            if (r.error) { say(friendly(r.error)); b.disabled = false; }
+          } catch (e) {
+            say("Could not reach the server. Please try again.");
+            b.disabled = false;
+          }
+        });
+        holder.appendChild(b);
+      });
+      var or = document.createElement("p");
+      or.textContent = "or use your email";
+      or.style.cssText = "margin:2px 0 12px;text-align:center;font-size:13px;color:#666";
+      holder.appendChild(or);
+      holder.hidden = false;
+    });
   }
 
   async function getToken() {
@@ -342,8 +387,11 @@
       var u = r && r.data && r.data.session && r.data.session.user;
       if (!u) return null;
       var m = u.user_metadata || {};
-      var first = String(m.first_name || String(m.full_name || "").split(" ")[0] || "").trim();
-      return { id: u.id, email: u.email || "", firstName: first, fullName: String(m.full_name || "") };
+      var full = String(m.full_name || m.name || "").trim();
+      var first = String(m.first_name || full.split(" ")[0] || "").trim();
+      var photo = String(m.avatar_url || m.picture || "");
+      if (!/^https:\/\//i.test(photo)) photo = "";
+      return { id: u.id, email: u.email || "", firstName: first, fullName: full, avatarUrl: photo };
     } catch (e) {
       return null;
     }
@@ -444,7 +492,7 @@
   if (emailLinkError) {
     cleanAddress();
     setTimeout(function () {
-      showLogin("That confirmation link has expired or was already used. Please log in, or create your account again.", "login");
+      showLogin("Sign-in did not finish. Please try again. If you used a link from an email, it may have expired or already been used.", "login");
     }, 400);
   }
 })();
