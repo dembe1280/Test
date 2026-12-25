@@ -161,11 +161,36 @@ img {
   #questionInput::placeholder { font-size: 14.5px; }
 }
 
-/* Login boxes use the app's font in their fields and buttons. */
-.mc-auth input,
-.mc-auth button {
-  font-family: inherit;
-}
+/* Log in, sign up and new password boxes. */
+.mc-auth { position: fixed; inset: 0; z-index: 2147483000; display: flex; padding: 16px; overflow: auto;
+  background: rgba(17, 17, 17, 0.5); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+.mc-auth .mc-card { position: relative; width: 100%; max-width: 370px; margin: auto; padding: 28px 24px 18px;
+  border-radius: 26px; background: #fff; color: #111; text-align: center; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.22); }
+.mc-auth input, .mc-auth button { font-family: inherit; }
+.mc-auth .mc-logo { display: block; width: 52px; height: 52px; margin: 0 auto 12px; object-fit: contain; }
+.mc-auth h3 { margin: 0 0 6px; font-size: 22px; letter-spacing: -0.5px; }
+.mc-auth p { margin: 0 0 18px; font-size: 14px; line-height: 1.45; color: #555; }
+.mc-auth p:empty { display: block; height: 0; margin: 0 0 14px; }
+.mc-auth input { width: 100%; height: 50px; margin: 0 0 10px; padding: 0 18px; box-sizing: border-box; font-size: 16px;
+  color: #111; background: #f6f6f7; border: 1px solid #e6e6e9; border-radius: 14px; outline: none; }
+.mc-auth input:focus { background: #fff; border-color: #111; }
+.mc-auth input:focus-visible { outline: none; }
+.mc-auth .mc-passrow { position: relative; }
+.mc-auth .mc-passrow input { padding-right: 52px; }
+.mc-auth #mc-eye { position: absolute; top: 0; right: 4px; width: 46px; height: 50px; display: flex; align-items: center;
+  justify-content: center; background: none; padding: 0; color: #777; }
+.mc-auth #mc-forgot { display: block; margin: -2px 0 0 auto; padding: 4px 2px; background: none; font-size: 13px; color: #666; }
+.mc-auth .mc-primary, .mc-auth .mc-provider { width: 100%; height: 50px; border-radius: 999px; font-size: 15.5px; font-weight: 600; }
+.mc-auth .mc-primary { margin-top: 10px; background: #111; color: #fff; }
+.mc-auth .mc-provider { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 10px;
+  background: #fff; color: #1f1f1f; border: 1px solid #dadce0; }
+.mc-auth .mc-apple { background: #000; border-color: #000; color: #fff; }
+.mc-auth .mc-provider img { display: block; width: 20px; height: 20px; object-fit: contain; }
+.mc-auth .mc-or { display: flex; align-items: center; gap: 12px; margin: 16px 0 14px; font-size: 13px; color: #8a8a90; }
+.mc-auth .mc-or::before, .mc-auth .mc-or::after { content: ""; flex: 1; height: 1px; background: #e6e6e9; }
+.mc-auth #mc-switch, .mc-auth .mc-skip { display: block; width: 100%; margin-top: 6px; padding: 10px; background: none; font-size: 14px; color: #111; font-weight: 600; }
+.mc-auth .mc-close { position: absolute; top: 12px; right: 12px; width: 36px; height: 36px; border-radius: 50%;
+  background: #f4f4f5; color: #555; font-size: 22px; line-height: 1; }
 
 /* Full screens and dialogs are solid, so the page behind never smudges through.
    The Liquid Glass theme keeps its glass. */
