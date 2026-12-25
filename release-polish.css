@@ -150,3 +150,13 @@ img {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Narrow phones: keep "Ask Mastercommerce" on one line in the input box. */
+#questionInput::placeholder {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 340px) {
+  #questionInput::placeholder { font-size: 14.5px; }
+}

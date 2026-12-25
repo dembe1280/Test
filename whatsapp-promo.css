@@ -27,5 +27,7 @@ body.dark .wa-menu { color: #4ade80 !important; }
 
 @media (prefers-reduced-motion: reduce) { .wa-card { transition: none; } }
 
-/* never on top of Settings or the calculator */
-body:has(.modal.show) .wa-card, body:has(.sidebar.open) .wa-card { display: none; }
+/* never on top of another screen: Settings, calculator, menus, Community, Inbox, Study Hub, Tools */
+body:has(.modal.show) .wa-card, body:has(.sidebar.open) .wa-card, body:has(.cm-panel.show) .wa-card,
+body:has(.cm-overlay) .wa-card, body:has(.mn-overlay) .wa-card, body:has(.mp-overlay) .wa-card,
+body:has(#mc-login) .wa-card, body:has(#mc-newpass) .wa-card, body:has(.mch:not([hidden])) .wa-card, body:has(.mct:not([hidden])) .wa-card, body:has(.mcp:not([hidden])) .wa-card { display: none; }
