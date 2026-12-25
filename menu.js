@@ -247,7 +247,7 @@
       var clock = el("span", "mp-clock", ""); timer = el("strong", "", "\u2026");
       timerBox.append(clock, timer); card.append(lead, timerBox);
     } else if (st.loaded && st.premium) {
-      heading.textContent = "Premium is active"; heading.classList.add("is-active");
+      heading.textContent = "Premium is active"; heading.classList.add("is-active"); heading.classList.add("is-active");
       sub.textContent = "Unlimited AI access" + (st.periodEnd ? " until " + new Date(st.periodEnd).toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" }) : "") + ". Renewal is manual.";
     } else {
       heading.textContent = "Mastercommerce Premium";
@@ -271,7 +271,7 @@
     close.addEventListener("click", closePlans);
     root.addEventListener("click", function (e) { if (e.target === root) closePlans(); });
     async function buy(plan) {
-      mo.btn.disabled = an.btn.disabled = true; msg.textContent = "Opening secure Paystack checkout\u2026";
+      mo.btn.disabled = an.btn.disabled = true; msg.className = "mp-msg is-opening"; msg.textContent = "Opening secure Paystack checkout\u2026";
       try { await mc.premium.checkout(plan); }
       catch (e) { msg.className = "mp-msg is-error"; msg.textContent = (e && e.message) || "Could not start checkout."; mo.btn.disabled = an.btn.disabled = false; }
     }
