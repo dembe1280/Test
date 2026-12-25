@@ -160,3 +160,30 @@ img {
 @media (max-width: 340px) {
   #questionInput::placeholder { font-size: 14.5px; }
 }
+
+/* Login boxes use the app's font in their fields and buttons. */
+.mc-auth input,
+.mc-auth button {
+  font-family: inherit;
+}
+
+/* Full screens and dialogs are solid, so the page behind never smudges through.
+   The Liquid Glass theme keeps its glass. */
+body:not([data-mc-theme="glass"]):not(#_) :is(.sidebar, .settings-box, .modal-box, .mn-sheet, .mp-card, .plus-menu, .mct, .mcp, .mch) {
+  background-color: #ffffff !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+body.dark:not([data-mc-theme="glass"]):not(#_) :is(.sidebar, .settings-box, .modal-box, .mn-sheet, .mp-card, .plus-menu, .mct, .mcp, .mch) {
+  background-color: #1b1d20 !important;
+}
+
+.sidebar-top {
+  flex-shrink: 0;
+}
+
+/* Liquid Glass in light mode: the full screens were drawing pale text on a pale background. */
+body[data-mc-theme="glass"]:not(.dark):not(#_) :is(.mct, .mcp, .mch) {
+  color: #111111 !important;
+}

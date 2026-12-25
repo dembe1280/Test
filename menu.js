@@ -64,6 +64,17 @@
     var n = who();
     label.textContent = n || "Log in / Sign up";
     avatar.textContent = n ? n.charAt(0).toUpperCase() : "?";
+    if (n) showPhoto();
+  }
+  /* Google accounts bring a profile picture: show it in the circle, keep the letter if it cannot load. */
+  async function showPhoto() {
+    var u = window.MC && window.MC.user ? await window.MC.user() : null;
+    if (!u || !u.avatarUrl || !who()) return;
+    var img = document.createElement("img");
+    img.alt = "";
+    img.referrerPolicy = "no-referrer";
+    img.onload = function () { if (who()) avatar.replaceChildren(img); };
+    img.src = u.avatarUrl;
   }
   var box = $("mcUserBox");
   if (box) new MutationObserver(refresh).observe(box, { childList: true, characterData: true, subtree: true, attributes: true });
