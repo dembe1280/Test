@@ -69,7 +69,7 @@ a {
 }
 
 .input-wrapper {
-  border-radius: 20px;
+  border-radius: 999px;
   transition: border-color var(--mc-polish-motion), box-shadow var(--mc-polish-motion);
 }
 
@@ -127,7 +127,7 @@ img {
   }
 
   .input-wrapper {
-    border-radius: 18px;
+    border-radius: 999px;
   }
 
   .welcome-content h1 {
