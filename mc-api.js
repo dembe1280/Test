@@ -16,8 +16,66 @@
   var cameFromEmail = /[#&?]type=(signup|email|invite)/.test(window.location.hash + window.location.search);
   var emailLinkError = ((window.location.hash + window.location.search).match(/error_description=([^&]+)/) || [])[1] || "";
 
+  // Same for the password reset link: without a box to type a new password the link would only log them in.
+  var cameToReset = /[#&?]type=recovery/.test(window.location.hash + window.location.search);
+
   var sb = null;
   try { sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY); } catch (e) { sb = null; }
+
+  function showNewPassword() {
+    if (document.getElementById("mc-newpass")) return;
+    var old = document.getElementById("mc-login");
+    if (old) old.remove();
+    var box = document.createElement("div");
+    box.id = "mc-newpass";
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-label", "Choose a new password");
+    box.style.cssText = "position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:2147483000;padding:16px;font-family:sans-serif;overflow:auto";
+    var field = "width:100%;padding:11px;margin-bottom:10px;box-sizing:border-box;font-size:16px;border:1px solid #bbb;border-radius:8px;background:#fff;color:#111";
+    box.innerHTML =
+      '<form style="background:#fff;color:#111;border-radius:14px;padding:22px;width:100%;max-width:360px;margin:auto">' +
+      '<h3 style="margin:0 0 6px;font-size:20px">Choose a new password</h3>' +
+      '<p role="status" style="margin:0 0 14px;font-size:14px;color:#555;line-height:1.4">Use at least 8 characters.</p>' +
+      '<input type="password" autocomplete="new-password" placeholder="New password" aria-label="New password" style="' + field + '">' +
+      '<input type="password" autocomplete="new-password" placeholder="Type it again" aria-label="Type the new password again" style="' + field + '">' +
+      '<button type="submit" style="width:100%;padding:12px;margin-bottom:6px;font-size:16px;font-weight:600;border:0;border-radius:8px;background:#1a56db;color:#fff;cursor:pointer">Save password</button>' +
+      '<button type="button" style="width:100%;padding:6px;font-size:13px;background:none;border:none;color:#666;cursor:pointer">Not now</button>' +
+      "</form>";
+    document.body.appendChild(box);
+    var form = box.querySelector("form"), msg = box.querySelector("p"), inputs = box.querySelectorAll("input");
+    var save = box.querySelector("button[type=submit]"), skip = box.querySelector("button[type=button]");
+    function say(text, color) { msg.textContent = text; msg.style.color = color || "#b42318"; }
+    skip.addEventListener("click", function () { box.remove(); });
+    form.addEventListener("submit", async function (ev) {
+      ev.preventDefault();
+      var a = inputs[0].value, b = inputs[1].value;
+      if (a.length < 8) { say("Your password must be at least 8 characters."); return; }
+      if (a !== b) { say("The two passwords do not match."); return; }
+      save.disabled = true;
+      try {
+        var r = await sb.auth.updateUser({ password: a });
+        if (r.error) { say(friendly(r.error)); return; }
+        say("Your password is changed. You are logged in.", "#0a7a2f");
+        inputs[0].hidden = inputs[1].hidden = save.hidden = true;
+        inputs[0].style.display = inputs[1].style.display = save.style.display = "none";
+        skip.textContent = "Continue";
+      } catch (e) {
+        say("Could not reach the server. Please try again.");
+      } finally {
+        save.disabled = false;
+      }
+    });
+    setTimeout(function () { inputs[0].focus(); }, 50);
+  }
+
+  if (sb && cameToReset) {
+    // getSession waits until the client has read the link; no session means the link was old or used.
+    sb.auth.getSession().then(function (r) {
+      if (r.data && r.data.session) {
+        if (document.body) showNewPassword(); else document.addEventListener("DOMContentLoaded", showNewPassword);
+      }
+    });
+  }
 
   /* ---------- guest counter ---------- */
   var guestMemory = 0;

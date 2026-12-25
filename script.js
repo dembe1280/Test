@@ -5060,9 +5060,17 @@ document.addEventListener("DOMContentLoaded", () => {
         return common + "Statements use | Description | Note | R |. Ledgers, trial balances and schedules use clear column headings with (R) on money columns.)";
     }
 
+    /* The page's security rules block inline onclick, so guest sign-up links are handled here. */
+    document.addEventListener("click", function (e) {
+        const link = e.target.closest && e.target.closest("a[data-mc-signup]");
+        if (!link) return;
+        e.preventDefault();
+        if (window.MC && window.MC.showLogin) window.MC.showLogin(link.getAttribute("data-mc-signup"), "signup");
+    });
+
     /* guests: a gentle reminder under every answer, and sign-in after the free questions */
     function mcGuestNoteHtml(left) {
-        const link = `<a href="#" onclick="window.MC.showLogin('Create a free account to keep asking.','signup');return false;" style="font-weight:600">Sign in or create a free account</a>`;
+        const link = `<a href="#" data-mc-signup="Create a free account to keep asking." style="font-weight:600">Sign in or create a free account</a>`;
         const lead = left > 0
             ? `${left} free question${left === 1 ? "" : "s"} left as a guest.`
             : "That was your last free question.";
@@ -5072,7 +5080,7 @@ document.addEventListener("DOMContentLoaded", () => {
     let mcGuestPending = 0;   /* guest questions still waiting for their answer */
 
     function mcGuestLimitHtml() {
-        const link = `<a href="#" onclick="window.MC.showLogin('Create a free account to keep going.','signup');return false;" style="font-weight:600">log in or create a free account</a>`;
+        const link = `<a href="#" data-mc-signup="Create a free account to keep going." style="font-weight:600">log in or create a free account</a>`;
         return `<p>You've used your free questions. 🙂</p><p>Please ${link} to keep going. It only takes a minute.</p>`;
     }
 
@@ -5192,7 +5200,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const fileContext = mcBuildFileContext(question);   /* uploaded PDFs / pictures that this question is about */
             const effort = (fileContext || MC_STATEMENT_ASK.test(question) || /\d/.test(question) || question.length > 400) ? "medium" : "low";
             if (isGuest && fileContext) {
-                mcShowAnswer(row, `<p><a href="#" onclick="window.MC.showLogin('Create a free account to ask about files.','signup');return false;" style="font-weight:600">Log in or create a free account</a> to ask about files.</p>`);
+                mcShowAnswer(row, `<p><a href="#" data-mc-signup="Create a free account to ask about files." style="font-weight:600">Log in or create a free account</a> to ask about files.</p>`);
                 return;
             }
             let rawAnswer;
@@ -16442,9 +16450,9 @@ document.addEventListener("DOMContentLoaded", () => {
         const h = new Date().getHours();
         const part = h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
         const options = [
-            [`Welcome back, ${n}!`, "What would you like to learn today?"],
+            [n === "there" ? "Welcome back!" : `Welcome back, ${n}!`, "What would you like to learn today?"],
             [`Hey ${n}, good to see you!`, "What shall we learn today?"],
-            [`${part}, ${n}!`, "What would you like to learn?"],
+            [n === "there" ? `${part}!` : `${part}, ${n}!`, "What would you like to learn?"],
             [`Hi ${n}, ready to learn?`, "Ask me anything, from school subjects to everyday tasks."],
             [`Hello ${n}, welcome to Mastercommerce.`, "What would you like to learn today?"]
         ];
