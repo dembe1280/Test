@@ -145,7 +145,7 @@
       $("mc-title").textContent = signup ? "Create your free account" : "Log in to continue";
       $("mc-names").style.display = signup ? "block" : "none";
       $("mc-pass").setAttribute("autocomplete", signup ? "new-password" : "current-password");
-      $("mc-pass").setAttribute("placeholder", signup ? "Password (8+ characters)" : "Password");
+      $("mc-pass").setAttribute("placeholder", signup ? "Password (min 8)" : "Password");
       $("mc-go").textContent = signup ? "Create account" : "Log in";
       $("mc-switch").textContent = signup ? "Already have an account? Log in" : "New here? Create a free account";
       $("mc-forgot").style.display = signup ? "none" : "block";
