@@ -1,0 +1,152 @@
+/* Mastercommerce release presentation polish.
+   Visual-only layer: no application logic, APIs, storage, or feature behaviour. */
+
+:root {
+  --mc-polish-radius: 14px;
+  --mc-polish-motion: 160ms ease;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+button,
+a,
+input,
+textarea,
+select {
+  -webkit-tap-highlight-color: transparent;
+}
+
+:where(button, a, input, textarea, select):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+button,
+a {
+  touch-action: manipulation;
+}
+
+.header {
+  position: relative;
+  z-index: 10;
+}
+
+.brand-name {
+  letter-spacing: -0.45px;
+}
+
+.nav-item,
+.sidebar-action,
+.icon-button,
+.menu-button,
+.send-button,
+.input-plus,
+.msg-action-btn {
+  transition:
+    background-color var(--mc-polish-motion),
+    color var(--mc-polish-motion),
+    border-color var(--mc-polish-motion),
+    box-shadow var(--mc-polish-motion),
+    opacity var(--mc-polish-motion);
+}
+
+.subject-card {
+  min-width: 0;
+  border-radius: var(--mc-polish-radius);
+}
+
+.message {
+  line-height: 1.7;
+  text-wrap: pretty;
+}
+
+.message a,
+.welcome-content a {
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+
+.input-wrapper {
+  border-radius: 20px;
+  transition: border-color var(--mc-polish-motion), box-shadow var(--mc-polish-motion);
+}
+
+.input-wrapper:focus-within {
+  border-color: currentColor;
+  box-shadow: 0 0 0 3px rgba(127, 127, 127, 0.12), 0 8px 30px rgba(0, 0, 0, 0.08);
+}
+
+#questionInput {
+  line-height: 1.5;
+}
+
+.send-button {
+  transition: transform var(--mc-polish-motion), opacity var(--mc-polish-motion);
+}
+
+.send-button:active,
+.icon-button:active,
+.menu-button:active,
+.input-plus:active,
+.msg-action-btn:active {
+  transform: scale(0.96);
+}
+
+.sidebar-nav,
+.sidebar-bottom {
+  scrollbar-width: thin;
+}
+
+img {
+  max-width: 100%;
+}
+
+@media (max-width: 600px) {
+  .header {
+    padding-inline: 14px;
+  }
+
+  .brand-name {
+    font-size: 16px;
+  }
+
+  .message-row {
+    width: min(100% - 24px, 900px);
+    padding-block: 13px;
+  }
+
+  .message {
+    max-width: 92%;
+    font-size: 15px;
+  }
+
+  .input-area {
+    width: calc(100% - 20px);
+  }
+
+  .input-wrapper {
+    border-radius: 18px;
+  }
+
+  .welcome-content h1 {
+    line-height: 1.16;
+    text-wrap: balance;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
