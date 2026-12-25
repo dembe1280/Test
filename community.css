@@ -4,7 +4,7 @@
 .cm-panel.show { display: flex; }
 .cm-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 58px;
   padding: env(safe-area-inset-top, 0px) 10px 0; }
-.cm-head strong, .cm-panel h2, .cm-panel h3, .cm-panel h4, .cm-sheet h2 { font-family: Fraunces, Georgia, serif; }
+.cm-head strong, .cm-panel h2, .cm-panel h3, .cm-panel h4, .cm-sheet h2 { font-family: inherit; letter-spacing: -0.3px; }
 .cm-head strong { font-size: 18px; }
 .cm-icon { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: transparent; color: inherit; }
 .cm-body { flex: 1; overflow-y: auto; padding: 6px 14px calc(34px + env(safe-area-inset-bottom, 0px)); }

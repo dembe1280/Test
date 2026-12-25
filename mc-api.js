@@ -28,9 +28,10 @@
     if (old) old.remove();
     var box = document.createElement("div");
     box.id = "mc-newpass";
+    box.className = "mc-auth";
     box.setAttribute("role", "dialog");
     box.setAttribute("aria-label", "Choose a new password");
-    box.style.cssText = "position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:2147483000;padding:16px;font-family:sans-serif;overflow:auto";
+    box.style.cssText = "position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:2147483000;padding:16px;font-family:Inter,-apple-system,BlinkMacSystemFont,Segoe UI,Arial,sans-serif;overflow:auto";
     var field = "width:100%;padding:11px;margin-bottom:10px;box-sizing:border-box;font-size:16px;border:1px solid #bbb;border-radius:8px;background:#fff;color:#111";
     box.innerHTML =
       '<form style="background:#fff;color:#111;border-radius:14px;padding:22px;width:100%;max-width:360px;margin:auto">' +
@@ -38,7 +39,7 @@
       '<p role="status" style="margin:0 0 14px;font-size:14px;color:#555;line-height:1.4">Use at least 8 characters.</p>' +
       '<input type="password" autocomplete="new-password" placeholder="New password" aria-label="New password" style="' + field + '">' +
       '<input type="password" autocomplete="new-password" placeholder="Type it again" aria-label="Type the new password again" style="' + field + '">' +
-      '<button type="submit" style="width:100%;padding:12px;margin-bottom:6px;font-size:16px;font-weight:600;border:0;border-radius:8px;background:#1a56db;color:#fff;cursor:pointer">Save password</button>' +
+      '<button type="submit" style="width:100%;padding:12px;margin-bottom:6px;font-size:16px;font-weight:600;border:0;border-radius:8px;background:#111111;color:#fff;cursor:pointer">Save password</button>' +
       '<button type="button" style="width:100%;padding:6px;font-size:13px;background:none;border:none;color:#666;cursor:pointer">Not now</button>' +
       "</form>";
     document.body.appendChild(box);
@@ -111,8 +112,9 @@
     var mode = startMode === "signup" ? "signup" : "login";
     var box = document.createElement("div");
     box.id = "mc-login";
+    box.className = "mc-auth";
     box.style.cssText =
-      "position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:2147483000;padding:16px;font-family:sans-serif;overflow:auto";
+      "position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:2147483000;padding:16px;font-family:Inter,-apple-system,BlinkMacSystemFont,Segoe UI,Arial,sans-serif;overflow:auto";
     var field = "width:100%;padding:11px;margin-bottom:10px;box-sizing:border-box;font-size:16px;border:1px solid #bbb;border-radius:8px;background:#fff;color:#111";
     box.innerHTML =
       '<div style="background:#fff;color:#111;border-radius:14px;padding:22px;width:100%;max-width:360px;margin:auto">' +
@@ -127,8 +129,8 @@
       '<input id="mc-pass" type="password" autocomplete="current-password" placeholder="Password" style="' + field + 'margin-bottom:0;padding-right:46px">' +
       '<button type="button" id="mc-eye" aria-label="Show password" aria-pressed="false" style="position:absolute;top:0;right:0;width:44px;height:100%;display:flex;align-items:center;justify-content:center;background:none;border:0;padding:0;cursor:pointer;color:#555"></button>' +
       "</div>" +
-      '<button type="button" id="mc-go" style="width:100%;padding:12px;margin-bottom:10px;font-size:16px;font-weight:600;border:0;border-radius:8px;background:#1a56db;color:#fff;cursor:pointer"></button>' +
-      '<button type="button" id="mc-switch" style="width:100%;padding:8px;font-size:14px;background:none;border:none;color:#1a56db;cursor:pointer"></button>' +
+      '<button type="button" id="mc-go" style="width:100%;padding:12px;margin-bottom:10px;font-size:16px;font-weight:600;border:0;border-radius:8px;background:#111111;color:#fff;cursor:pointer"></button>' +
+      '<button type="button" id="mc-switch" style="width:100%;padding:8px;font-size:14px;background:none;border:none;color:#111111;cursor:pointer"></button>' +
       '<button type="button" id="mc-forgot" style="width:100%;padding:6px;font-size:13px;background:none;border:none;color:#666;cursor:pointer">Forgot password?</button>' +
       '<button type="button" id="mc-x" style="width:100%;padding:6px;font-size:13px;background:none;border:none;color:#666;cursor:pointer">Not now</button>' +
       "</div>";
