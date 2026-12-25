@@ -247,7 +247,7 @@
       var clock = el("span", "mp-clock", ""); timer = el("strong", "", "\u2026");
       timerBox.append(clock, timer); card.append(lead, timerBox);
     } else if (st.loaded && st.premium) {
-      heading.textContent = "Premium is active";
+      heading.textContent = "Premium is active"; heading.classList.add("is-active");
       sub.textContent = "Unlimited AI access" + (st.periodEnd ? " until " + new Date(st.periodEnd).toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" }) : "") + ". Renewal is manual.";
     } else {
       heading.textContent = "Mastercommerce Premium";
@@ -262,7 +262,7 @@
     mo.btn.textContent = st.premium ? "Renew Monthly" : "Get Monthly"; an.btn.textContent = st.premium ? "Renew Annual" : "Get Annual";
     mo.btn.className += " is-dark"; an.btn.className += " is-accent";
     var grid = el("div", "mp-plans"); grid.append(mo.card, an.card);
-    var msg = el("p", "mp-msg"); msg.setAttribute("aria-live", "polite");
+    var msg = el("p", "mp-msg"); msg.setAttribute("aria-live", "polite"); msg.setAttribute("role", "status");
     var foot = el("p", "mp-foot", "Secure checkout by Paystack. One-time payment, never charged automatically.");
     card.append(grid, msg, foot); root.append(card); document.body.append(root);
     plans = { root: root, timer: timer, monthlyPrice: mo.price, annualPrice: an.price };
@@ -273,7 +273,7 @@
     async function buy(plan) {
       mo.btn.disabled = an.btn.disabled = true; msg.textContent = "Opening secure Paystack checkout\u2026";
       try { await mc.premium.checkout(plan); }
-      catch (e) { msg.textContent = (e && e.message) || "Could not start checkout."; mo.btn.disabled = an.btn.disabled = false; }
+      catch (e) { msg.className = "mp-msg is-error"; msg.textContent = (e && e.message) || "Could not start checkout."; mo.btn.disabled = an.btn.disabled = false; }
     }
     mo.btn.addEventListener("click", function () { buy("monthly"); });
     an.btn.addEventListener("click", function () { buy("annual"); });
