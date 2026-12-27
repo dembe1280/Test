@@ -212,3 +212,8 @@ body.dark:not([data-mc-theme="glass"]):not(#_) :is(.sidebar, .settings-box, .mod
 body[data-mc-theme="glass"]:not(.dark):not(#_) :is(.mct, .mcp, .mch) {
   color: #111111 !important;
 }
+
+/* Close buttons were grey on black in dark mode */
+body.dark .modal-close { color: #e8e8ee; }
+/* keep "Ask Mastercommerce" whole on small phones */
+@media (max-width: 390px) { body #questionInput::placeholder { font-size: 13px !important; } }
