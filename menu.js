@@ -112,7 +112,7 @@
   }
   /* ================= Premium: plans popup, Free credits and countdown =================
      All limits are enforced by the backend. This code only displays what the server says. */
-  var PLAN_DEFAULTS = { monthly: 29, annual: 399 };
+  var PLAN_DEFAULTS = { monthly: 29, annual: 290 };
   var st = { loaded: false, premium: false, plan: null, periodEnd: null, limit: 30, used: 0, remaining: 30, resetAt: null, pricing: null };
   var plans = null, refreshing = false;
 
