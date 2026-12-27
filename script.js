@@ -14407,7 +14407,7 @@ document.addEventListener("DOMContentLoaded", () => {
         } catch (e) { throw new Error("Could not reach the server. Check the internet connection."); }
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-            let msg = data.error || "Request failed (" + res.status + ").";
+            let msg = data.error || "Something went wrong on our side. Please try again in a moment.";
             if (data.code === "USAGE_LIMIT" && data.seconds_until_reset) {
                 const m = Math.ceil(data.seconds_until_reset / 60);
                 msg += " Your credits come back in " + (m >= 60 ? Math.floor(m / 60) + " h " + (m % 60) + " min" : m + " min") + ".";
