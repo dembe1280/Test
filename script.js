@@ -5343,8 +5343,8 @@ document.addEventListener("DOMContentLoaded", () => {
             <div class="welcome-content">
                 <div class="welcome-logo"><img src="logo-192.webp" alt="Mastercommerce"></div>
                 
-                <h1>What would you like to learn?</h1>
-                <p>Ask questions, explore ideas and get clear, helpful guidance across a wide range of subjects and topics.</p>
+                <h1>What are we learning today?</h1>
+                <p>Ask a question, or add a photo of your work.</p>
                 <div class="subject-cards">
                     <div class="subject-card"><div class="subject-letter">01</div><div><h3>School &amp; higher education</h3><p>Support for school, TVET, college and university learning.</p></div></div>
                     <div class="subject-card"><div class="subject-letter">02</div><div><h3>Research &amp; writing</h3><p>Explore topics, organise ideas and improve your writing.</p></div></div>
@@ -15973,7 +15973,7 @@ document.addEventListener("DOMContentLoaded", () => {
       } catch (_) {}
     })();
 
-    const MC_PLACEHOLDER = "Ask Mastercommerce";
+    const MC_PLACEHOLDER = "Ask anything";
     const mcRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     const mcCanSpeak = "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
     let mcRecog = null;
@@ -16449,19 +16449,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         const h = new Date().getHours();
         const part = h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
-        const options = [
-            [n === "there" ? "Welcome back!" : `Welcome back, ${n}!`, "What would you like to learn today?"],
-            [`Hey ${n}, good to see you!`, "What shall we learn today?"],
-            [n === "there" ? `${part}!` : `${part}, ${n}!`, "What would you like to learn?"],
-            [`Hi ${n}, ready to learn?`, "Ask me anything, from school subjects to everyday tasks."],
-            [`Hello ${n}, welcome to Mastercommerce.`, "What would you like to learn today?"]
-        ];
-        let last = -1;
-        try { last = Number(sessionStorage.getItem("mc_greet_last")); } catch (e) { /* ignore */ }
-        let i = Math.floor(Math.random() * options.length);
-        if (i === last) i = (i + 1) % options.length;
-        try { sessionStorage.setItem("mc_greet_last", String(i)); } catch (e) { /* ignore */ }
-        return options[i];
+        return [n === "there" ? `${part}!` : `${part}, ${n}`, "What would you like to learn?"];
     }
 
     /* called while a welcome screen is being built, before its words animate in */

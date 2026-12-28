@@ -37,6 +37,8 @@ const files = [
   "whatsapp-promo.css",
   "mc-install.js",
   "mc-install.css",
+  "mc-clean.js",
+  "mc-clean.css",
   "privacy.html",
   "terms.html",
   "manifest.json",
