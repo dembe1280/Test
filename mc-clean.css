@@ -1,0 +1,53 @@
+/* Mastercommerce "clean look" (menu and opening page). Classic theme only, so the other themes keep their own style. */
+/* parts added by mc-clean.js stay out of the way in other themes */
+body[data-mc-theme] .mcc-search, body[data-mc-theme] .mcc-new, body[data-mc-theme] .mcc-up, body[data-mc-theme] .mcc-action { display: none !important; }
+body[data-mc-theme] .mcc-foot { display: contents; }
+.mc-hist-item.mcc-out { display: none !important; }
+
+/* top bar: menu, name, action */
+body:not([data-mc-theme]) .header { justify-content: flex-start; gap: 10px; padding: 0 14px; border-bottom: 0; box-shadow: none !important; }
+body:not([data-mc-theme]) .header .menu-button { order: -1; }
+body:not([data-mc-theme]) .header .brand-mark { display: none; }
+body:not([data-mc-theme]) .header .brand-name { font-size: 17px; font-weight: 700; letter-spacing: -.3px; }
+.mcc-action { margin-left: auto; flex: none; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 0; border-radius: 999px; background: transparent; color: inherit; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.mcc-action.is-login { width: auto; padding: 0 18px; height: 36px; background: #0d0d0d; color: #fff; }
+.mcc-action svg, .mcc-new svg, .mcc-search svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+body.dark:not([data-mc-theme]) .mcc-action.is-login { background: #f2f2f2; color: #0d0d0d; }
+
+/* opening page */
+body:not([data-mc-theme]) .ink-underline { display: none; }
+body:not([data-mc-theme]) .welcome-content h1 { font-size: 30px; font-weight: 700; letter-spacing: -.7px; line-height: 1.2; }
+body:not([data-mc-theme]) .input-wrapper { background: #f4f4f4 !important; border-color: transparent !important; box-shadow: none !important; }
+body.dark:not([data-mc-theme]) .input-wrapper { background: #2a2b2e !important; border-color: transparent !important; }
+
+/* menu */
+body:not([data-mc-theme]) .sidebar-top { gap: 8px; padding: 14px 12px 8px; border-bottom: 0; }
+body:not([data-mc-theme]) .sidebar-top .sidebar-logo { display: none; }
+.mcc-search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 12px; border-radius: 999px; background: #f4f4f4; color: #76767c; }
+.mcc-search svg { width: 18px; height: 18px; }
+.mcc-search input { flex: 1; min-width: 0; width: 100%; border: 0; outline: 0; background: transparent; color: #0d0d0d; font: inherit; font-size: 16px; text-overflow: ellipsis; }
+.mcc-search input::placeholder { font-size: 14.5px; }
+.mcc-search:focus-within { box-shadow: 0 0 0 2px #0d0d0d inset; }
+.mcc-new { flex: none; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 0; border-radius: 999px; background: transparent; color: inherit; cursor: pointer; }
+body.dark:not([data-mc-theme]) .mcc-search { background: #2a2b2e; color: #a9a9b2; }
+body.dark:not([data-mc-theme]) .mcc-search input { color: #f2f2f2; }
+body.dark:not([data-mc-theme]) .mcc-search:focus-within { box-shadow: 0 0 0 2px #f2f2f2 inset; }
+body:not([data-mc-theme]) .sidebar .mn-new { display: none; }
+.mcc-foot { margin-top: auto; flex: none; position: sticky; bottom: 0; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: 8px 12px calc(10px + env(safe-area-inset-bottom, 0px)) 0; border-top: 1px solid #e9e9eb; background: #fff; }
+.mcc-foot .mn-account { grid-column: 1; grid-row: 1; padding: 6px 14px; border: 0; }
+.mcc-foot .mn-account > svg { display: none; }
+.mcc-foot .mn-credits { grid-column: 1; grid-row: 2; padding: 0 14px 2px 60px; border: 0; font-weight: 500; }
+.mcc-up { grid-column: 2; grid-row: 1 / span 2; height: 34px; padding: 0 14px; border: 1px solid #dcdce0; border-radius: 999px; background: transparent; color: inherit; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.mcc-up[hidden] { display: none; }
+body:not([data-mc-theme]) .mcc-foot .mn-avatar { background: #0d0d0d; color: #fff; }
+body.dark:not([data-mc-theme]) .mcc-foot { background: var(--mc-theme-page-bg, #171819); border-color: #303338; }
+body.dark:not([data-mc-theme]) .mcc-foot .mn-avatar { background: #f2f2f2; color: #0d0d0d; }
+body.dark:not([data-mc-theme]) .mcc-up { border-color: #44464c; }
+.mcc-action:focus-visible, .mcc-new:focus-visible, .mcc-up:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; }
+.mcc-foot .mn-name { font-size: 14px; }
+.mcc-foot .mn-credits { white-space: nowrap; font-size: 12px; }
+
+/* The Classic theme's glass-strength rules would otherwise paint over the flat top bar and grey message box */
+body:not([data-mc-theme]) #app .header, body:not([data-mc-theme]) .main .header, body:not([data-mc-theme]) header.header.header { box-shadow: none !important; border-color: transparent !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+body:not([data-mc-theme]) .input-area .input-wrapper.input-wrapper { background: #f4f4f4 !important; border-color: transparent !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+body.dark:not([data-mc-theme]) .input-area .input-wrapper.input-wrapper { background: #2a2b2e !important; }
