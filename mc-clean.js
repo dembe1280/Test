@@ -42,7 +42,10 @@
   if (account && pill) {
     var foot = el("div", "mcc-foot"), up = el("button", "mcc-up", "Upgrade"); up.type = "button";
     up.addEventListener("click", function () { pill.click(); });
+    var note = sidebar.querySelector(".mn-note");
+    if (note) note.textContent = "Mastercommerce can make mistakes.";
     foot.append(account, pill, up);
+    if (note) foot.append(note);
     sidebar.appendChild(foot);
     var syncUp = function () { var hide = pill.hidden || pill.classList.contains("is-premium"); if (up.hidden !== hide) up.hidden = hide; };
     new MutationObserver(syncUp).observe(pill, { attributes: true });
@@ -56,6 +59,7 @@
   function guest() { return !!login && !login.hidden; }
   function syncAction() {
     var g = guest(); if (g === shown) return; shown = g;
+    var footer = sidebar.querySelector(".mcc-foot"); if (footer) footer.classList.toggle("is-guest", g);
     action.textContent = ""; action.classList.toggle("is-login", g);
     action.setAttribute("aria-label", g ? "Log in" : "New chat");
     if (g) action.textContent = "Log in"; else action.append(icon(PEN));
