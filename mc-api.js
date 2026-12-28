@@ -237,6 +237,46 @@
     setTimeout(function () { var f = mode === "signup" ? $("mc-first") : $("mc-email"); if (f) f.focus(); }, 50);
   }
 
+  /* Google sign-in that returns straight to our own site, so Google's screen names mastercommerce.site
+     instead of the Supabase project address. Needs https://mastercommerce.site/ listed under
+     "Authorised redirect URIs" for this client in Google Cloud. Other addresses use the normal Supabase flow. */
+  var GOOGLE_CLIENT_ID = "528332716926-rln158pilvreuqvmq853u77n0e67muto.apps.googleusercontent.com";
+  var GOOGLE_HOME = "https://mastercommerce.site";
+  var GOOGLE_KEY = "mc_google_signin";
+  function randomHex() {
+    return Array.from(crypto.getRandomValues(new Uint8Array(32)), function (b) { return b.toString(16).padStart(2, "0"); }).join("");
+  }
+  async function sha256Hex(text) {
+    var digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+    return Array.from(new Uint8Array(digest), function (b) { return b.toString(16).padStart(2, "0"); }).join("");
+  }
+  async function startGoogle() {
+    var nonce = randomHex(), state = randomHex();
+    localStorage.setItem(GOOGLE_KEY, JSON.stringify({ nonce: nonce, state: state, at: Date.now() }));
+    var query = new URLSearchParams({
+      client_id: GOOGLE_CLIENT_ID, redirect_uri: GOOGLE_HOME + "/", response_type: "id_token",
+      scope: "openid email profile", nonce: await sha256Hex(nonce), state: state, prompt: "select_account"
+    });
+    window.location.assign("https://accounts.google.com/o/oauth2/v2/auth?" + query.toString());
+  }
+  /* Back from Google: the answer is in the address after "#". Use it once, then clean the address. */
+  (function finishGoogle() {
+    var back = new URLSearchParams(window.location.hash.slice(1));
+    if (!back.get("state") || !(back.get("id_token") || back.get("error"))) return;
+    var saved = null;
+    try { saved = JSON.parse(localStorage.getItem(GOOGLE_KEY)); localStorage.removeItem(GOOGLE_KEY); } catch (e) {}
+    history.replaceState(null, "", window.location.pathname + window.location.search);
+    var fresh = saved && saved.state === back.get("state") && Date.now() - saved.at < 600000;
+    if (!fresh || !sb || !back.get("id_token")) {
+      if (back.get("error") !== "access_denied") setTimeout(function () { toast("Google sign-in did not finish. Please try again.", "#111"); }, 0);
+      return;
+    }
+    sb.auth.signInWithIdToken({ provider: "google", token: back.get("id_token"), nonce: saved.nonce }).then(function (r) {
+      if (r.error) toast("Google sign-in did not finish. Please try again.", "#111");
+      else window.location.reload();
+    }).catch(function () { toast("Could not reach the server. Please try again.", "#111"); });
+  })();
+
   /* "Continue with Google / Apple". A button only appears once that provider is switched on in Supabase,
      so learners never tap one that leads to an error page. */
   var providersAsked = null;
@@ -278,6 +318,7 @@
         b.addEventListener("click", async function () {
           b.disabled = true;
           try {
+            if (p[0] === "google" && window.location.origin === GOOGLE_HOME && window.crypto && crypto.subtle) { await startGoogle(); return; }
             var r = await sb.auth.signInWithOAuth({ provider: p[0], options: { redirectTo: window.location.origin + window.location.pathname } });
             if (r.error) { say(friendly(r.error)); b.disabled = false; }
           } catch (e) {
