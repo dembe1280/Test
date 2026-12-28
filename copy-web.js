@@ -35,6 +35,8 @@ const files = [
   "logo-192.webp",
   "whatsapp-promo.js",
   "whatsapp-promo.css",
+  "mc-install.js",
+  "mc-install.css",
   "privacy.html",
   "terms.html",
   "manifest.json",
