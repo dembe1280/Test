@@ -11,7 +11,7 @@
     #mc-login .mc-logo { display:block; width:66px; height:66px; object-fit:contain; margin:16px auto 30px; }
     #mc-login #mc-title { margin:0 0 28px; text-align:center; font-size:32px; line-height:1.15; font-weight:750; color:#111; }
     #mc-login #mc-msg { min-height:0; margin:0 0 10px; text-align:center; font-size:13px; }
-    #mc-login #mc-names { display:none; }
+    #mc-login #mc-names { display:none; width:100%; }\n    #mc-login #mc-names[style*="display: block"] { display:flex!important; flex-direction:column; gap:0; }
     #mc-login input { box-sizing:border-box; width:100%; min-height:64px; margin:0 0 14px; padding:0 22px; border:1px solid transparent; border-radius:20px; background:#f3f3f4; color:#111; font:inherit; font-size:17px; outline:none; }
     #mc-login input:focus { border-color:#a9a9ad; background:#fff; }
     #mc-login .mc-passrow { position:relative; }
@@ -34,22 +34,22 @@
     .mp-rule,.mp-up,.mp-desc { display:none!important; }
     .mp-plans { display:flex!important; flex-direction:column!important; gap:12px!important; margin:26px 0 0!important; padding:0!important; }
     .mp-plans:before { content:"✓  Unlimited AI access\\A✓  No 5-hour limit\\A✓  Never charged automatically"; white-space:pre-line; display:block; order:0; margin:0 0 18px; font-size:17px; line-height:2.1; color:#171717; }
-    .mp-plan { display:grid!important; grid-template-columns:24px minmax(70px,1fr) auto!important; grid-template-rows:auto auto!important; align-items:center!important; gap:0 12px!important; min-height:82px!important; padding:12px 18px!important; border:1px solid #e0e0e4!important; border-radius:20px!important; background:#fff!important; box-shadow:none!important; text-align:left!important; }
+    .mp-plan { position:relative!important; display:grid!important; grid-template-columns:24px minmax(70px,1fr) auto!important; grid-template-rows:auto auto!important; align-items:center!important; gap:2px 12px!important; min-height:82px!important; padding:12px 18px!important; border:1px solid #e0e0e4!important; border-radius:20px!important; background:#fff!important; box-shadow:none!important; text-align:left!important; overflow:hidden!important; }
     .mp-plan.is-best { order:1!important; border:2px solid #111!important; background:#fff!important; }
     .mp-plan:not(.is-best) { order:2!important; }
     .mp-gem { grid-column:1; grid-row:1 / span 2; width:22px!important; height:22px!important; margin:0!important; clip-path:none!important; border:4px solid #bcbec2; border-radius:50%; background:transparent!important; }
     .mp-plan.is-best .mp-gem { border:7px solid #111; box-shadow:inset 0 0 0 3px #fff; background:#111!important; }
-    .mp-name { grid-column:2; grid-row:1 / span 2; font-size:18px!important; }
-    .mp-price { grid-column:3; grid-row:1 / span 2; margin:0!important; }
+    .mp-name { grid-column:2; grid-row:1; align-self:end!important; font-size:18px!important; }
+    .mp-price { grid-column:3; grid-row:1 / span 2; align-self:center!important; margin:0!important; }
     .mp-price strong { font-size:25px!important; color:#111!important; }
     .mp-price small { color:#777!important; }
-    .mp-badge { position:static!important; grid-column:2; grid-row:2; width:max-content; margin-top:4px; transform:none!important; background:#e7f5eb!important; color:#16743a!important; box-shadow:none!important; }
-    .mp-buy { position:absolute!important; inset:0!important; z-index:2!important; width:100%!important; height:100%!important; min-height:0!important; padding:0!important; margin:0!important; opacity:0!important; cursor:pointer!important; }
+    .mp-badge { position:static!important; grid-column:2; grid-row:2; justify-self:start!important; width:max-content; max-width:100%; margin:2px 0 0!important; transform:none!important; background:#e7f5eb!important; color:#16743a!important; box-shadow:none!important; }
+    .mp-buy { position:absolute!important; inset:0!important; z-index:3!important; display:block!important; width:100%!important; height:100%!important; min-height:0!important; padding:0!important; margin:0!important; border:0!important; border-radius:inherit!important; opacity:0!important; cursor:pointer!important; }
     .mp-list { display:none!important; }
     .mp-foot { margin:14px 0 0!important; text-align:center!important; font-size:13px!important; color:#777!important; }
     .mp-msg { text-align:center!important; }
     /* Settings */
-    #settingsModal .settings-box { width:min(100% - 28px,560px)!important; max-height:min(92dvh,900px)!important; padding:26px 22px 24px!important; border:1px solid #d8d7d3!important; border-radius:30px!important; background:#fff!important; color:#111!important; box-shadow:0 18px 60px rgba(0,0,0,.16)!important; overflow:auto!important; }
+    #settingsModal .settings-box { box-sizing:border-box!important; width:min(calc(100% - 28px),560px)!important; max-height:min(92dvh,900px)!important; padding:26px 22px 24px!important; border:1px solid #d8d7d3!important; border-radius:30px!important; background:#fff!important; color:#111!important; box-shadow:0 18px 60px rgba(0,0,0,.16)!important; overflow:auto!important; }
     #settingsModal .settings-box > h2 { margin:0 0 20px!important; font-size:28px!important; color:#111!important; }
     #settingsModal .settings-box > .modal-close { top:16px!important; right:16px!important; color:#111!important; }
     #mcSettingsProfile { display:flex; flex-direction:column; align-items:center; gap:5px; margin:0 0 28px; text-align:center; }
@@ -78,7 +78,7 @@
     .mct-wrap { max-width:560px!important; gap:10px!important; }
     .mct-wrap h3 { margin:12px 0 2px!important; font-size:14px!important; font-weight:500!important; letter-spacing:0!important; text-transform:none!important; color:#777!important; }
     .mct-grid { grid-template-columns:repeat(2,minmax(0,1fr))!important; gap:12px!important; }
-    .mct-grid .mct-btn { display:flex!important; flex-direction:column!important; align-items:flex-start!important; justify-content:flex-start!important; gap:12px!important; min-height:142px!important; padding:18px!important; border:0!important; border-radius:24px!important; background:#f3f3f4!important; color:#111!important; font-size:17px!important; font-weight:700!important; white-space:normal!important; text-align:left!important; }
+    .mct-grid .mct-btn { box-sizing:border-box!important; position:relative!important; min-width:0!important; display:flex!important; flex-direction:column!important; align-items:flex-start!important; justify-content:flex-start!important; gap:12px!important; min-height:142px!important; padding:18px!important; overflow-wrap:anywhere!important; border:0!important; border-radius:24px!important; background:#f3f3f4!important; color:#111!important; font-size:17px!important; font-weight:700!important; white-space:normal!important; text-align:left!important; }
     .mct-grid .mct-btn:before { content:""; display:block; width:26px; height:26px; background:currentColor; mask-size:contain; mask-repeat:no-repeat; mask-position:center; }
     .mct-grid .mct-btn:nth-child(1):before { mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Crect x='5' y='3' width='14' height='18' rx='1'/%3E%3Cpath d='M8 7h8M8 11h1m3 0h1m3 0h1M8 15h1m3 0h1m3 0h1'/%3E%3C/svg%3E"); }
     .mct-grid .mct-btn:nth-child(2):before { mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M6 3h9l5 5v13H6zM15 3v6h5M9 13h8M9 17h6'/%3E%3C/svg%3E"); }
@@ -91,7 +91,7 @@
     body.dark #settingsModal .settings-box > h2, body.dark #mcSettingsName, body.dark #mcSettingsAccount .mc-settings-action { color:#f5f5f5!important; }
     body.dark #settingsModal .mc-settings-list, body.dark #mcSettingsLogout { background:#303035!important; }
     body.dark #mcSettingsAvatar { background:#f5f5f5; color:#111; }
-    @media(max-width:420px) {
+    @media(max-width:420px) {\n      #mc-login .mc-card { box-sizing:border-box!important; overflow-y:auto!important; }\n      #mc-login #mc-names[style*="display: block"] { display:flex!important; }\n      .mp-plan { min-width:0!important; }\n      .mp-name { font-size:16px!important; }\n      .mp-price strong { font-size:21px!important; }\n      .mp-badge { font-size:10px!important; }\n      .mct-grid { grid-template-columns:repeat(2,minmax(0,1fr))!important; }
       #mc-login.mc-auth { padding:0!important; background:#fff!important; }
       #mc-login .mc-card { width:100%!important; min-height:100dvh!important; border:0!important; border-radius:0!important; padding:70px 24px 30px!important; }
       .mp-overlay { background:#fff!important; }
