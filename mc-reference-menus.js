@@ -44,7 +44,7 @@
     .mp-price strong { font-size:25px!important; color:#111!important; }
     .mp-price small { color:#777!important; }
     .mp-badge { position:static!important; grid-column:2; grid-row:2; width:max-content; margin-top:4px; transform:none!important; background:#e7f5eb!important; color:#16743a!important; box-shadow:none!important; }
-    .mp-buy { grid-column:1 / -1; grid-row:3; min-height:0!important; height:0!important; padding:0!important; margin:0!important; overflow:hidden!important; opacity:0!important; }
+    .mp-buy { position:absolute!important; inset:0!important; z-index:2!important; width:100%!important; height:100%!important; min-height:0!important; padding:0!important; margin:0!important; opacity:0!important; cursor:pointer!important; }
     .mp-list { display:none!important; }
     .mp-foot { margin:14px 0 0!important; text-align:center!important; font-size:13px!important; color:#777!important; }
     .mp-msg { text-align:center!important; }
