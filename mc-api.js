@@ -312,7 +312,7 @@
     });
     var out = await res.json().catch(function () { return {}; });
     if (res.status === 401) { showLogin("Your session expired. Please log in again."); }
-    if (!res.ok) throw new Error(out.error || "Request failed");
+    if (!res.ok) throw new Error(out.error || "Something went wrong on our side. Please try again in a moment.");
     return out.reply;
   }
 
@@ -349,7 +349,7 @@
     if (!res.ok) {
       var out = await res.json().catch(function () { return {}; });
       if (res.status === 401) showLogin(token ? "Your session expired. Please log in again." : "Please log in to use the AI tutor.");
-      throw new Error(out.error || "Request failed");
+      throw new Error(out.error || "Something went wrong on our side. Please try again in a moment.");
     }
 
     var reader = res.body.getReader();
@@ -453,13 +453,19 @@
     var premiumParams = new URLSearchParams(window.location.search);
     var premiumRef = premiumParams.get("reference");
     if (premiumParams.get("premium") === "verify" && premiumRef) {
-      window.MC.premium.verify(premiumRef).then(function () {
+      /* Paystack can take a few seconds to confirm, so try again once before saying anything is wrong. */
+      var verifyPayment = function () {
+        return window.MC.premium.verify(premiumRef).catch(function () {
+          return new Promise(function (r) { setTimeout(r, 5000); }).then(function () { return window.MC.premium.verify(premiumRef); });
+        });
+      };
+      verifyPayment().then(function () {
         premiumParams.delete("premium"); premiumParams.delete("reference");
         var cleanUrl = window.location.pathname + (premiumParams.toString() ? "?" + premiumParams.toString() : "") + window.location.hash;
         history.replaceState({}, "", cleanUrl);
         window.dispatchEvent(new CustomEvent("mc-premium-updated"));
         toast("Premium is now active. Enjoy your upgraded allowance!");
-      }).catch(function (e) { toast("Payment verification is pending. Please refresh in a moment."); });
+      }).catch(function () { toast("We could not confirm a payment yet. If you paid, refresh this page in a minute. Do not pay again.", "#111"); });
     }
   } catch (e) {}
 
@@ -471,12 +477,12 @@
   }
 
   /* ---------- coming back from the confirmation email ---------- */
-  function toast(text) {
+  function toast(text, color) {
     var d = document.createElement("div");
     d.textContent = text;
     d.setAttribute("role", "status");
     d.style.cssText = "position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:99999;max-width:90%;" +
-      "background:#16a34a;color:#fff;padding:12px 18px;border-radius:12px;font:600 15px system-ui,sans-serif;" +
+      "background:" + (color || "#16a34a") + ";color:#fff;padding:12px 18px;border-radius:12px;font:600 15px system-ui,sans-serif;" +
       "box-shadow:0 6px 20px rgba(0,0,0,.25);text-align:center";
     document.body.appendChild(d);
     setTimeout(function () { d.remove(); }, 6000);
