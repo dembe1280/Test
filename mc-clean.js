@@ -65,6 +65,42 @@
     if (g) action.textContent = "Log in"; else action.append(icon(PEN));
   }
   action.addEventListener("click", function () { if (guest()) login.click(); else newChat(); });
+
+  /* ---------- the one line under the greeting ----------
+     Visitors are told what the app is for; students with a saved test date see how close it is. */
+  var chat = $("chatArea") || document.querySelector(".chat-area");
+  function nextTest() {
+    var list;
+    try { list = JSON.parse(localStorage.getItem("mct_dates")) || []; } catch (e) { return null; }
+    if (!Array.isArray(list)) return null;
+    var today = new Date(); today.setHours(0, 0, 0, 0);
+    return list.map(function (x) {
+      return { name: String((x && x.text) || "").trim(), days: Math.round((new Date(x.date + "T00:00:00") - today) / 86400000) };
+    }).filter(function (x) { return x.name && x.days >= 0 && x.days <= 30; })
+      .sort(function (a, b) { return a.days - b.days; })[0] || null;
+  }
+  function welcomeLine() {
+    var p = chat && chat.querySelector("#welcomeScreen .welcome-content > p");
+    if (!p || (window.MC_VENDA && window.MC_VENDA.isActive && window.MC_VENDA.isActive())) return;
+    var test = nextTest(), text = "";
+    if (test) text = test.name + (test.days === 0 ? " is today. Good luck!" : test.days === 1 ? " is tomorrow" : " is in " + test.days + " days");
+    else if (guest()) text = "Help with Accounting, Economics and Maths. Free to try, no account needed.";
+    p.classList.toggle("mcc-test", !!test);
+    if (test) { p.setAttribute("role", "button"); p.tabIndex = 0; } else { p.removeAttribute("role"); p.removeAttribute("tabindex"); }
+    if (text && p.textContent !== text) p.textContent = text;
+  }
+  function openDates(e) {
+    if (e.type === "keydown" && e.key !== "Enter") return;
+    if (e.target.closest && e.target.closest(".mcc-test") && window.MCTools) window.MCTools.open("Test dates");
+  }
+  if (chat) {
+    chat.addEventListener("click", openDates);
+    chat.addEventListener("keydown", openDates);
+    new MutationObserver(welcomeLine).observe(chat, { childList: true, subtree: true, characterData: true });
+    document.addEventListener("click", function () { setTimeout(welcomeLine, 300); });
+    if (login) new MutationObserver(function () { setTimeout(welcomeLine, 100); }).observe(login, { attributes: true, attributeFilter: ["hidden"] });
+    welcomeLine();
+  }
   if (login) new MutationObserver(syncAction).observe(login, { attributes: true, attributeFilter: ["hidden"] });
   syncAction();
 })();

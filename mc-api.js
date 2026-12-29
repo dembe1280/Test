@@ -119,8 +119,7 @@
       '<h3 id="mc-title"></h3>' +
       '<p id="mc-msg"></p>' +
       '<div id="mc-names">' +
-      '<input id="mc-first" type="text" autocomplete="given-name" placeholder="Name" aria-label="Name">' +
-      '<input id="mc-last" type="text" autocomplete="family-name" placeholder="Surname" aria-label="Surname">' +
+      '<input id="mc-first" type="text" autocomplete="name" placeholder="Your name" aria-label="Your name">' +
       "</div>" +
       '<input id="mc-email" type="email" autocomplete="email" placeholder="Email" aria-label="Email">' +
       '<div class="mc-passrow">' +
@@ -129,6 +128,7 @@
       "</div>" +
       '<button type="button" id="mc-forgot">Forgot password?</button>' +
       '<button type="button" id="mc-go" class="mc-primary"></button>' +
+      '<button type="button" id="mc-resend" class="mc-resend" hidden>Send the email again</button>' +
       '<div id="mc-social" hidden></div>' +
       '<button type="button" id="mc-switch"></button>' +
       "</div>";
@@ -151,12 +151,26 @@
       link.textContent = signup ? "Log in" : "Sign up";
       $("mc-switch").replaceChildren(signup ? "Already have an account? " : "New here? ", link);
       $("mc-forgot").style.display = signup ? "none" : "block";
+      $("mc-resend").hidden = true;
       if (!keepMessage) say(message && !signup ? message : "", false);
       if (!keepMessage && message) { $("mc-msg").style.color = "#555"; }
+      if (!keepMessage && signup) { $("mc-msg").textContent = "Free. No card needed."; $("mc-msg").style.color = "#555"; }
     }
     setMode(mode);
     addSocialButtons($("mc-social"), say);
     if (message) { $("mc-msg").textContent = message; $("mc-msg").style.color = "#555"; }
+
+    var waitingEmail = "";
+    function offerResend(address) { waitingEmail = address; $("mc-resend").hidden = false; }
+    $("mc-resend").addEventListener("click", async function () {
+      var b = $("mc-resend");
+      b.disabled = true;
+      try {
+        var r = await sb.auth.resend({ type: "signup", email: waitingEmail, options: { emailRedirectTo: window.location.origin + window.location.pathname } });
+        if (r.error) say(friendly(r.error)); else say("Sent again to " + waitingEmail + ". Check your inbox and spam folder.", true);
+      } catch (e) { say("Could not reach the server. Please try again."); }
+      b.disabled = false;
+    });
 
     function busy(on) {
       $("mc-go").disabled = on;
@@ -167,11 +181,9 @@
     async function submit() {
       if (!sb) { say("The login service did not load. Please refresh the page and try again."); return; }
       var email = val("mc-email"), pass = $("mc-pass").value;
-      var first = val("mc-first"), last = val("mc-last");
-      if (mode === "signup") {
-        if (!first) { say("Please enter your name."); return; }
-        if (!last) { say("Please enter your surname."); return; }
-      }
+      var words = val("mc-first").split(/\s+/).filter(Boolean);
+      var first = words[0] || "", last = words.slice(1).join(" ");
+      if (mode === "signup" && !first) { say("Please enter your name."); return; }
       if (!email || email.indexOf("@") < 1) { say("Please enter a valid email address."); return; }
       if (!pass) { say("Please enter your password."); return; }
       if (mode === "signup" && pass.length < 8) { say("Your password must be at least 8 characters."); return; }
@@ -180,14 +192,14 @@
       try {
         if (mode === "login") {
           var r = await sb.auth.signInWithPassword({ email: email, password: pass });
-          if (r.error) { say(friendly(r.error)); return; }
+          if (r.error) { say(friendly(r.error)); if (/not confirmed/i.test(r.error.message || "")) offerResend(email); return; }
           close();
           window.dispatchEvent(new CustomEvent("mc-auth-changed"));
         } else {
           var s = await sb.auth.signUp({
             email: email,
             password: pass,
-            options: { emailRedirectTo: window.location.origin + window.location.pathname, data: { first_name: first, last_name: last, full_name: first + " " + last } }
+            options: { emailRedirectTo: window.location.origin + window.location.pathname, data: { first_name: first, last_name: last, full_name: words.join(" ") } }
           });
           if (s.error) { say(friendly(s.error)); return; }
           var user = s.data && s.data.user;
@@ -202,7 +214,8 @@
             return;
           }
           setMode("login", true);
-          say("Account created, " + first + "! We sent a confirmation link to " + email + ". Open it (check spam too), then come back and log in.", true);
+          say("One more step, " + first + ": open the link we emailed to " + email + " (check spam too), then log in here.", true);
+          offerResend(email);
         }
       } catch (e) {
         say("Could not reach the server. Check your internet connection and try again.");

@@ -247,3 +247,5 @@ body.dark .mc-auth .mc-or::before, body.dark .mc-auth .mc-or::after { background
 body.dark .mc-auth .mc-logo { border-radius: 18px; }
 body.dark .mc-auth .mc-apple img { filter: invert(1); }
 body.dark .mc-auth #mc-msg[style*="85, 85, 85"] { color: #a9a9b2 !important; }
+.mc-auth .mc-resend { display: block; margin: 12px auto 0; padding: 6px 10px; border: 0; background: none; color: inherit; font: inherit; font-size: 14px; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.mc-auth .mc-resend[hidden] { display: none; }
