@@ -3965,7 +3965,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (asksWho && asksMaker) {
             return `
                 <h2>Mastercommerce</h2>
-                <p>I am an educational learning system that helps learners study Accounting, Economics and Mathematics.</p>
+                <p>I am an educational learning system that helps you study any subject, from school to university.</p>
                 <h3>Who made me</h3>
                 <p>${escapeHtml(developerInformation.developer)}, founded by ${escapeHtml(developerInformation.founder)} (${escapeHtml(developerInformation.location)}).</p>
                 <p>Version: ${escapeHtml(developerInformation.version)}</p>
@@ -3975,7 +3975,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (asksWho) {
             return `
                 <h2>Mastercommerce</h2>
-                <p>I am an educational learning system created to help learners study Accounting, Economics and Mathematics - with the occasional terrible joke thrown in.</p>
+                <p>I am an educational learning system created to help you study any subject - with the occasional terrible joke thrown in.</p>
             `;
         }
 
@@ -4173,14 +4173,14 @@ document.addEventListener("DOMContentLoaded", () => {
         const text = normalizeText(question);
 
         if (/how are you|how r u|hows it going|whats up/.test(text)) {
-            return `<p>I'm doing great, thanks for asking. Ready to help with Accounting, Economics or Maths. What are we tackling?</p>`;
+            return `<p>I'm doing great, thanks for asking. Ready to help with any subject. What are we tackling?</p>`;
         }
 
         if (/what can you do|how can you help|^help$/.test(text)) {
             return `
                 <h2>What I can do</h2>
                 <ul>
-                    <li>Explain Accounting, Economics and Maths topics</li>
+                    <li>Explain topics in any subject</li>
                     <li>Give worked examples (ask for "examples", then "another example")</li>
                     <li>Write economics essays and prepare financial statements</li>
                     <li>Calculate, and tell jokes or fun facts when you need a break</li>
@@ -4222,7 +4222,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (!near.length) {
             return `
-                <p>I don't have that one in my study notes yet. I'm strongest on Accounting, Economics and Mathematics.</p>
+                <p>I don't have that one in my study notes yet. My built-in notes don't cover every subject.</p>
                 <p>Try rephrasing with the topic name, or ask me for "list topics".</p>
             `;
         }
@@ -5025,7 +5025,7 @@ document.addEventListener("DOMContentLoaded", () => {
         else if (/^molo/.test(t)) hello = "Molo";
         else hello = pickRandom(["Hello", "Hi", "Hey"]);
         return `<p>${escapeHtml(hello)}! 😊 Welcome to Mastercommerce. It's lovely to see you.</p>` +
-            `<p>I'm here to help you with Accounting, Economics and Maths, and I'm happy to go step by step. ${escapeHtml(pickRandom(greetingFollowUps))}</p>`;
+            `<p>I can help you with any subject, and I'm happy to go step by step. ${escapeHtml(pickRandom(greetingFollowUps))}</p>`;
     }
 
     const MC_STATEMENT_ASK = /income statement|statement of (profit|comprehensive|financial position|changes in equity|cash flow)|profit or loss|balance sheet|financial position|cash flow statement|trial balance|journal|ledger|t-account|bank reconciliation|\bbudget\b/i;
@@ -15352,7 +15352,7 @@ document.addEventListener("DOMContentLoaded", () => {
     ];
 
     const V_GREET_FOLLOWUPS = [
-        "Ni ṱoḓa u guda mini namusi — Accounting, Economics kana Mathematics?",
+        "Ni ṱoḓa u guda mini namusi?",
         "Ni khou lugiselela ndingo kana ni khou ṱoḓa u ḓivha fhedzi?",
         "Kha ri thome — ni ṱoḓa ndi ni thuse nga mini?",
         "Ndi thero ifhio i ni konda zwino?"
@@ -15415,16 +15415,16 @@ document.addEventListener("DOMContentLoaded", () => {
             "Arali ni tshi ṱoḓa, ndi vhudzeni thero ine ya ni konda, ndi ni ṱalutshedze tshiṱuku tshiṱuku."],
         ["I'm not 100% sure what you meant. Did you mean one of these?",
             "A thi athu pfesesa zwine na zwi ṱoḓa. Ni amba zwiṅwe zwa izwi?"],
-        ["I don't have that one in my study notes yet. I'm strongest on Accounting, Economics and Mathematics.",
-            "Iyo a ndi athu i wana kha manotsi anga a pfunzo. Ndi shuma zwavhuḓi kha Accounting, Economics na Mathematics."]
+        ["I don't have that one in my study notes yet. My built-in notes don't cover every subject.",
+            "Iyo a ndi athu i wana kha manotsi anga a pfunzo. Manotsi anga ha na thero dzoṱhe."]
     ].forEach(([k, v]) => { V_EXACT[vKey(k)] = v; });
 
     /* ---------- screen text: patterns ---------- */
 
     const V_PATTERNS = [
         [/^(.+) topics$/i, m => "Thero dza " + m[1]],
-        [/^Ask a question about Accounting, Economics or Mathematics/i,
-            () => "Vhudzisani mbudziso nga ha Accounting, Economics kana Mathematics."],
+        [/^Ask a question about any subject/i,
+            () => "Vhudzisani mbudziso nga ha thero iṅwe na iṅwe."],
         [/^Try rephrasing with the topic name/i,
             () => "Lingedzani hafhu ni tshi shumisa dzina ḽa thero, kana ni humbele \"list topics\"."],
         [/^Tip: you can also just ask me/i,
@@ -15598,7 +15598,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function vIdentityHtml(asksWho, asksMaker) {
         const d = developerInformation;
-        const who = `<p>Ndi tshishumiswa tsha pfunzo tshi thusaho vhagudi u guda Accounting, Economics na Mathematics.</p>`;
+        const who = `<p>Ndi tshishumiswa tsha pfunzo tshi thusaho vhagudi u guda thero dzoṱhe.</p>`;
 
         if (asksWho && asksMaker) {
             return `
@@ -15623,7 +15623,7 @@ document.addEventListener("DOMContentLoaded", () => {
         return `
             <h2>Zwine ndi nga zwi ita</h2>
             <ul>
-                <li>U ṱalutshedza thero dza Accounting, Economics na Mathematics</li>
+                <li>U ṱalutshedza thero dzoṱhe</li>
                 <li>U ṋea dzitsumbo dzo ṱalutshedzwaho</li>
                 <li>U vhumba dzi-essay dza Economics na financial statements</li>
                 <li>U ita mbalo, na u ni ṋea joko kana mafhungo a mangadzo musi ni tshi ṱoḓa u awela</li>
@@ -16445,7 +16445,7 @@ document.addEventListener("DOMContentLoaded", () => {
         try { greeted = !!localStorage.getItem(key); } catch (e) { /* storage blocked */ }
         if (!greeted) {
             try { localStorage.setItem(key, "1"); } catch (e) { /* ignore */ }
-            return [`Hey ${n}, welcome to Mastercommerce!`, "What would you like to learn today? Ask about Accounting, Economics or Mathematics."];
+            return [`Hey ${n}, welcome to Mastercommerce!`, "What would you like to learn today? Ask about any subject."];
         }
         const h = new Date().getHours();
         const part = h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";

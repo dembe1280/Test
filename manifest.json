@@ -1,7 +1,7 @@
 {
   "name": "Mastercommerce",
   "short_name": "Mastercommerce",
-  "description": "An educational learning platform for Accounting, Economics and Mathematics.",
+  "description": "An AI study assistant for every subject, from school to university.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

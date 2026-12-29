@@ -84,7 +84,7 @@
     if (!p || (window.MC_VENDA && window.MC_VENDA.isActive && window.MC_VENDA.isActive())) return;
     var test = nextTest(), text = "";
     if (test) text = test.name + (test.days === 0 ? " is today. Good luck!" : test.days === 1 ? " is tomorrow" : " is in " + test.days + " days");
-    else if (guest()) text = "Help with Accounting, Economics and Maths. Free to try, no account needed.";
+    else if (guest()) text = "Help with any subject, from school to university. Free to try, no account needed.";
     p.classList.toggle("mcc-test", !!test);
     if (test) { p.setAttribute("role", "button"); p.tabIndex = 0; } else { p.removeAttribute("role"); p.removeAttribute("tabindex"); }
     if (text && p.textContent !== text) p.textContent = text;
