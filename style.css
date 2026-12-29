@@ -2735,3 +2735,10 @@ body.dark .msg-action-menu{background:#202020;border-color:#414141}
 .sidebar-copyright svg{width:14px;height:14px;flex:0 0 14px}
 .welcome-about-link{display:inline-block;margin:8px 0 4px;font-size:13px;line-height:1.5;color:inherit;opacity:.68;text-decoration:underline;text-underline-offset:3px}
 .welcome-about-link:hover{opacity:1}
+
+/* iPhone (iOS 26) colours the status bar from fixed layers even when they are see-through,
+   so a closed layer must have no colour at all. */
+.sidebar-overlay:not(.show) { background: transparent; visibility: hidden; }
+.sidebar-overlay { transition: opacity .2s ease, visibility .2s, background-color .2s; }
+.modal:not(.show) { background: transparent; }
+html body .sidebar:not(.open) { box-shadow: none !important; }
