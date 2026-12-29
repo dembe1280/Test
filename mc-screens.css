@@ -32,3 +32,8 @@ body.dark .mcs-card, body.dark .mcs-sign.is-out, body[data-mc-theme] .mcs-card {
 body.dark .mcs-avatar { background: #f2f2f2; color: #0d0d0d; }
 body.dark .mcs-sign:not(.is-out) { background: #f2f2f2; color: #0d0d0d; }
 body.dark .mcs-sign.is-out { color: #ff8a80; }
+/* Settings fills the screen, so no grey backdrop (it would also turn the iPhone status bar grey). */
+#settingsModal.show { background: #fff; }
+body.dark #settingsModal.show { background: #1b1d20; }
+body[data-mc-theme] #settingsModal.show { background: var(--mc-theme-page-bg, #fff); }
+body.dark[data-mc-theme] #settingsModal.show { background: var(--mc-theme-page-bg, #17181b); }
