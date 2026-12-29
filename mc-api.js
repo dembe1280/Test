@@ -142,12 +142,14 @@
     function setMode(m, keepMessage) {
       mode = m;
       var signup = m === "signup";
-      $("mc-title").textContent = signup ? "Create your free account" : "Log in to continue";
+      $("mc-title").textContent = signup ? "Create your account" : "Welcome back";
       $("mc-names").style.display = signup ? "block" : "none";
       $("mc-pass").setAttribute("autocomplete", signup ? "new-password" : "current-password");
       $("mc-pass").setAttribute("placeholder", signup ? "Password (min 8)" : "Password");
       $("mc-go").textContent = signup ? "Create account" : "Log in";
-      $("mc-switch").textContent = signup ? "Already have an account? Log in" : "New here? Create a free account";
+      var link = document.createElement("b");
+      link.textContent = signup ? "Log in" : "Sign up";
+      $("mc-switch").replaceChildren(signup ? "Already have an account? " : "New here? ", link);
       $("mc-forgot").style.display = signup ? "none" : "block";
       if (!keepMessage) say(message && !signup ? message : "", false);
       if (!keepMessage && message) { $("mc-msg").style.color = "#555"; }
@@ -234,7 +236,8 @@
       } catch (e) { say("Could not reach the server. Please try again."); }
     });
     box.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); submit(); } });
-    setTimeout(function () { var f = mode === "signup" ? $("mc-first") : $("mc-email"); if (f) f.focus(); }, 50);
+    /* put the cursor in the first box on computers only; on phones it would throw the keyboard over the screen */
+    if (window.matchMedia("(pointer: fine)").matches) setTimeout(function () { var f = mode === "signup" ? $("mc-first") : $("mc-email"); if (f) f.focus(); }, 50);
   }
 
   /* Google sign-in that returns straight to our own site, so Google's screen names mastercommerce.site

@@ -167,8 +167,11 @@
         var ms = st.resetAt ? st.resetAt - Date.now() : 0;
         plans.timer.textContent = ms > 0 ? fmtLeft(ms) : "Available now";
       }
-      plans.monthlyPrice.textContent = rand((st.pricing && st.pricing.monthly_zar) || PLAN_DEFAULTS.monthly);
-      plans.annualPrice.textContent = rand((st.pricing && st.pricing.annual_zar) || PLAN_DEFAULTS.annual);
+      var month = Number((st.pricing && st.pricing.monthly_zar) || PLAN_DEFAULTS.monthly);
+      var year = Number((st.pricing && st.pricing.annual_zar) || PLAN_DEFAULTS.annual);
+      plans.monthlyPrice.textContent = rand(month);
+      plans.annualPrice.textContent = rand(year);
+      plans.save.textContent = month * 12 > year ? "Save " + rand(month * 12 - year) : "";
     }
   }
   setInterval(function () {
@@ -213,18 +216,13 @@
     if (plans) { plans.root.remove(); plans = null; document.removeEventListener("keydown", plansKey); }
   }
   function plansKey(e) { if (e.key === "Escape") closePlans(); }
-  function planCard(key, name, per, best) {
-    var card = el("div", "mp-plan" + (best ? " is-best" : ""));
-    if (best) card.append(el("span", "mp-badge", "12 months"));
-    var price = el("span", "mp-price");
-    var amount = el("strong", "", rand(PLAN_DEFAULTS[key]));
-    price.append(amount, el("small", "", " / " + per));
-    var list = el("ul", "mp-list");
-    ["Unlimited AI access", "No 5-hour limit", "Renew only when you choose"].forEach(function (t) { list.append(el("li", "", t)); });
-    var btn = el("button", "mp-buy", "");
-    btn.type = "button";
-    card.append(el("span", "mp-gem", ""), el("span", "mp-name", name), price, list, btn);
-    return { card: card, price: amount, btn: btn };
+  function planRow(key, name, per, checked) {
+    var row = el("label", "mp-plan");
+    var radio = el("input"); radio.type = "radio"; radio.name = "mp-plan"; radio.value = key; radio.checked = checked;
+    var save = el("span", "mp-save"), price = el("span", "mp-price"), amount = el("strong", "", rand(PLAN_DEFAULTS[key]));
+    price.append(amount, el("small", "", " /" + per));
+    row.append(radio, el("span", "mp-name", name), save, price);
+    return { row: row, radio: radio, price: amount, save: save };
   }
   function openPlans(limitReached) {
     var mc = window.MC;
@@ -232,55 +230,51 @@
     if (st.premium && limitReached) return;           /* Premium users never see the limit popup */
     closeSheet(); closeMenu(); closePlans();
     var root = el("div", "mp-overlay"), card = el("section", "mp-card");
-    card.setAttribute("role", "dialog"); card.setAttribute("aria-modal", "true");
+    card.setAttribute("role", "dialog"); card.setAttribute("aria-modal", "true"); card.setAttribute("aria-label", "Premium");
     var close = el("button", "mp-x", "\u00d7"); close.type = "button"; close.setAttribute("aria-label", "Close");
-    var logo = el("div", "mp-logo", "M");
-    var heading = el("h2", "mp-title"), sub = el("p", "mp-sub");
-    card.append(close, logo, heading, sub);
+    var heading = el("h2", "mp-title");
+    card.append(el("div", "mp-grab"), close, heading);
 
-    var timerBox = null, timer = null;
+    var timer = null;
     if (limitReached || (st.loaded && !st.premium && st.remaining <= 0)) {
-      heading.textContent = "Free Usage Limit Reached";
-      sub.textContent = "You\u2019ve used your free " + st.limit + " credits.";
-      var lead = el("p", "mp-lead", "Your free usage will restart in:");
-      timerBox = el("div", "mp-timer");
-      var clock = el("span", "mp-clock", ""); timer = el("strong", "", "\u2026");
-      timerBox.append(clock, timer); card.append(lead, timerBox);
+      heading.textContent = "Free limit reached";
+      var lead = el("p", "mp-lead", "Your " + st.limit + " free credits are used up. Time until they come back: ");
+      timer = el("strong", "mp-timer", "\u2026"); lead.append(timer); card.append(lead);
     } else if (st.loaded && st.premium) {
-      heading.textContent = "Premium is active"; heading.classList.add("is-active"); heading.classList.add("is-active");
-      sub.textContent = "Unlimited AI access" + (st.periodEnd ? " until " + new Date(st.periodEnd).toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" }) : "") + ". Renewal is manual.";
+      heading.textContent = "Premium is active"; heading.classList.add("is-active");
+      card.append(el("p", "mp-lead", "Unlimited AI access" + (st.periodEnd ? " until " + new Date(st.periodEnd).toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" }) : "") + ". Renewal is manual."));
     } else {
-      heading.textContent = "Mastercommerce Premium";
-      sub.textContent = st.loaded ? st.remaining + " of " + st.limit + " free credits left." : "Unlimited AI access.";
+      heading.textContent = "Go Premium";
     }
-    card.append(el("hr", "mp-rule"));
-    var up = el("h3", "mp-up"); up.append(el("span", "mp-crown", ""), document.createTextNode(st.premium ? "Renew or extend" : "Upgrade to Premium"));
-    card.append(up);
-    if (!st.premium) card.append(el("p", "mp-desc", "Get unlimited access to Mastercommerce AI."));
+    var ticks = el("ul", "mp-list");
+    ["Unlimited AI access", "No 5-hour limit", "Never charged automatically"].forEach(function (t) { ticks.append(el("li", "", t)); });
 
-    var mo = planCard("monthly", "Monthly", "month", false), an = planCard("annual", "Annual", "year", true);
-    mo.btn.textContent = st.premium ? "Renew Monthly" : "Get Monthly"; an.btn.textContent = st.premium ? "Renew Annual" : "Get Annual";
-    mo.btn.className += " is-dark"; an.btn.className += " is-accent";
-    var grid = el("div", "mp-plans"); grid.append(mo.card, an.card);
+    var an = planRow("annual", "Annual", "year", true), mo = planRow("monthly", "Monthly", "month", false);
+    var group = el("div", "mp-plans"); group.setAttribute("role", "radiogroup"); group.setAttribute("aria-label", "Choose a plan");
+    group.append(an.row, mo.row);
+    var go = el("button", "mp-buy", st.premium ? "Renew" : "Continue"); go.type = "button";
     var msg = el("p", "mp-msg"); msg.setAttribute("aria-live", "polite"); msg.setAttribute("role", "status");
-    var foot = el("p", "mp-foot", "Secure checkout by Paystack. One-time payment, never charged automatically.");
-    card.append(grid, msg, foot); root.append(card); document.body.append(root);
-    plans = { root: root, timer: timer, monthlyPrice: mo.price, annualPrice: an.price };
+    card.append(ticks, group, go, msg, el("p", "mp-foot", "Secure checkout by Paystack"));
+    root.append(card); document.body.append(root);
+    plans = { root: root, timer: timer, monthlyPrice: mo.price, annualPrice: an.price, save: an.save };
     document.addEventListener("keydown", plansKey);
 
     close.addEventListener("click", closePlans);
     root.addEventListener("click", function (e) { if (e.target === root) closePlans(); });
-    async function buy(plan) {
-      mo.btn.disabled = an.btn.disabled = true; msg.className = "mp-msg is-opening"; msg.textContent = "Opening secure Paystack checkout\u2026";
-      try { await mc.premium.checkout(plan); }
-      catch (e) { msg.className = "mp-msg is-error"; msg.textContent = (e && e.message) || "Could not start checkout."; mo.btn.disabled = an.btn.disabled = false; }
-    }
-    mo.btn.addEventListener("click", function () { buy("monthly"); });
-    an.btn.addEventListener("click", function () { buy("annual"); });
+    go.addEventListener("click", async function () {
+      var label = go.textContent;
+      go.disabled = true; go.classList.add("is-busy"); go.textContent = "Opening Paystack\u2026"; msg.textContent = "";
+      try { await mc.premium.checkout(an.radio.checked ? "annual" : "monthly"); }
+      catch (e) {
+        msg.textContent = (e && e.message) || "Could not start checkout.";
+        go.disabled = false; go.classList.remove("is-busy"); go.textContent = label;
+      }
+    });
     paint();
     refreshPlan().then(function () { if (plans && plans.root === root) paint(); });
   }
   function premiumSheet() { openPlans(false); }
+  window.MCPlan = { open: premiumSheet, label: function () { return st.loaded ? (st.premium ? "Active" : "Free") : ""; } };
 
   account.addEventListener("click", function () {
     closeSheet();

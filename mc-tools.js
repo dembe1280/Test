@@ -32,6 +32,21 @@
     ".mct-row.done span{text-decoration:line-through;opacity:.55}",
     ".mct-note{font-size:13px;opacity:.7;margin:0;line-height:1.45}",
     ".mct-clock{font-size:64px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}"
+    ,
+    /* home screen: white page, title left, grey cards */
+    "body:not(.dark):not([data-mc-theme]) .mct{background:#fff;color:#0d0d0d}",
+    ".mct-head{border-bottom:0;padding-left:12px;padding-right:12px}",
+    ".mct-head h2{font-size:22px}",
+    ".mct.is-home .mct-body{padding-top:4px}",
+    ".mct-wrap h3{margin:16px 0 0 10px;font-size:13.5px;font-weight:400!important;text-transform:none;letter-spacing:0;opacity:.6!important}",
+    ".mct-grid{gap:10px}",
+    ".mct-card{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:14px;min-height:108px;padding:16px;border:0;border-radius:18px;background:#f4f4f4;color:inherit;font:inherit;text-align:left;cursor:pointer}",
+    ".mct-card:active{transform:scale(.98)}",
+    ".mct-card svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}",
+    ".mct-card-text{display:flex;flex-direction:column;min-width:0;width:100%}",
+    ".mct-card strong{font-size:15px;line-height:1.25}",
+    ".mct-card small{font-size:12.5px;opacity:.6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+    "body.dark .mct-card,body[data-mc-theme] .mct-card{background:rgba(128,128,128,.14)}"
   ].join("");
 
   /* ---------- small helpers ---------- */
@@ -315,12 +330,75 @@
     }]
   ];
 
+  /* line icons and the small grey line under each tool name */
+  var ICONS = {
+    clock: "M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l3 2M9 2h6",
+    check: "M6 3h9l3 3v15H6zM9 11h6M9 15h4",
+    calendar: "M4 5h16v16H4zM4 10h16M8 3v4M16 3v4",
+    grid: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
+    pen: "M20 12v8H4V4h8M10 14l1-4 8-8 3 3-8 8z",
+    bars: "M5 20v-7M12 20V4M19 20V10",
+    target: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
+    calc: "M6 3h12v18H6zM9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01",
+    trend: "M3 17l6-6 4 4 8-8M15 7h6v6",
+    wallet: "M3 6h16v3h2v11H3zM16 14h.01",
+    chat: "M4 4h16v12H9l-5 4z",
+    globe: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"
+  };
+  function plural(n, word) { return n + " " + word + (n === 1 ? "" : "s"); }
+  function saved(key) { var v = load(key, []); return Array.isArray(v) ? v : []; }
+  var CARDS = {
+    "Focus timer": ["clock", "25 minutes"],
+    "To-do list": ["check", function () {
+      var n = saved("todo").filter(function (x) { return !x.done; }).length;
+      return n ? plural(n, "task") + " to do" : "Add a task";
+    }],
+    "Test dates": ["calendar", function () {
+      var next = saved("dates").filter(function (x) { return daysUntil(x.date) >= 0; }).sort(function (a, b) { return a.date.localeCompare(b.date); })[0];
+      return next ? "Next: " + new Date(next.date + "T00:00:00").toLocaleDateString("en-ZA", { day: "numeric", month: "short" }) : "Add a date";
+    }],
+    "Timetable": ["grid", function () { var n = saved("timetable").length; return n ? plural(n, "session") : "Plan your week"; }],
+    "My notes": ["pen", function () { return String(load("notes", "") || "").trim() ? "Saved notes" : "Write it down"; }],
+    "Marks tracker": ["bars", function () {
+      var a = saved("marks");
+      return a.length ? "Average " + Math.round(a.reduce(function (s, x) { return s + x.pct; }, 0) / a.length) + "%" : "Add a mark";
+    }],
+    "Exam mark needed": ["target", "For your goal"],
+    "APS score": ["pen", "Work it out"],
+    "VAT": ["calc", "Add or remove"],
+    "Mark-up and margin": ["bars", "Profit on sales", "Mark-up"],
+    "Break-even point": ["target", "Units to sell"],
+    "Depreciation": ["trend", "Year by year"],
+    "Financial ratios": ["calc", "Liquidity and profit"],
+    "Price elasticity": ["trend", "Demand response"],
+    "Percentage change": ["trend", "Up or down"],
+    "Budget planner": ["wallet", function () { var n = saved("budget").length; return n ? plural(n, "item") : "Income and costs"; }],
+    "Explain it simply": ["chat", "With an example"],
+    "Summarise my notes": ["check", "Points and questions"],
+    "Essay planner": ["pen", "Structure an answer"],
+    "Explain in my language": ["globe", "10 languages"]
+  };
+  function svgIcon(d) {
+    var NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), p = document.createElementNS(NS, "path");
+    svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("aria-hidden", "true"); p.setAttribute("d", d); svg.appendChild(p); return svg;
+  }
+  function card(t) {
+    var info = CARDS[t[1]] || ["grid", ""], b = btn("", "mct-card", function () { t[2](screen(t[1])); });
+    var sub = typeof info[1] === "function" ? info[1]() : info[1];
+    b.appendChild(svgIcon(ICONS[info[0]]));
+    var text = h("span", "mct-card-text");
+    text.appendChild(h("strong", "", info[2] || t[1])); text.appendChild(h("small", "", sub));
+    b.appendChild(text);
+    return b;
+  }
+
   /* ---------- the Tools screen ---------- */
   function stopTimer() { if (timerId) { clearInterval(timerId); timerId = 0; } }
   function screen(name) {
     stopTimer();
     body.textContent = ""; body.scrollTop = 0;
     title.textContent = name; back.hidden = name === "Tools";
+    overlay.classList.toggle("is-home", name === "Tools");
     var w = h("div", "mct-wrap"); body.appendChild(w); return w;
   }
   function home() {
@@ -330,10 +408,10 @@
         group = t[0]; w.appendChild(h("h3", "", group));
         grid = h("div", "mct-grid"); w.appendChild(grid);
       }
-      grid.appendChild(btn(t[1], "mct-btn", function () { t[2](screen(t[1])); }));
+      grid.appendChild(card(t));
     });
   }
-  function open() {
+  function open(name) {
     if (!overlay) {
       overlay = h("div", "mct");
       overlay.setAttribute("role", "dialog"); overlay.setAttribute("aria-modal", "true"); overlay.setAttribute("aria-label", "Tools");
@@ -350,13 +428,14 @@
     if (o) o.classList.remove("show");
     overlay.hidden = false;
     home();
+    TOOLS.forEach(function (t) { if (t[1] === name) t[2](screen(t[1])); });
   }
   function close() { stopTimer(); if (overlay) overlay.hidden = true; }
 
   function addMenu() {
     var calc = document.getElementById("calculatorButton");
     if (!calc || document.getElementById("toolsButton")) return;
-    var b = btn("", "nav-item", open); b.id = "toolsButton";
+    var b = btn("", "nav-item", function () { open(); }); b.id = "toolsButton";
     var NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), p = document.createElementNS(NS, "path");
     svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("fill", "none");
     p.setAttribute("d", "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z");

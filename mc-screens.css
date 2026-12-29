@@ -1,0 +1,34 @@
+/* Settings screen */
+#settingsModal { padding: 0; align-items: stretch; }
+#settingsModal .settings-box { box-sizing: border-box; width: 100%; max-width: 480px; height: 100%; max-height: none; margin: 0 auto; border-radius: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + 16px) 16px calc(env(safe-area-inset-bottom, 0px) + 28px); overscroll-behavior: contain; }
+body:not([data-mc-theme]):not(.dark) #settingsModal .settings-box { background: #fff; color: #0d0d0d; }
+#settingsModal .settings-box h2 { margin: 0 4px 20px; font-size: 22px; line-height: 36px; }
+#settingsModal .modal-close { top: calc(env(safe-area-inset-top, 0px) + 14px); font-size: 30px; font-weight: 300; color: inherit; }
+.mcs-profile { display: flex; flex-direction: column; align-items: center; text-align: center; margin-bottom: 24px; overflow-wrap: anywhere; }
+.mcs-avatar { display: flex; align-items: center; justify-content: center; width: 74px; height: 74px; margin-bottom: 10px; border-radius: 50%; overflow: hidden; background: #0d0d0d; color: #fff; font-size: 28px; font-weight: 700; }
+.mcs-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.mcs-who { font-size: 18px; }
+.mcs-mail { font-size: 14px; opacity: .6; }
+.mcs-label { margin: 0 0 8px 12px; font-size: 13.5px; opacity: .6; }
+.mcs-card { margin-bottom: 22px; border-radius: 18px; overflow: hidden; background: #f4f4f4; }
+.mcs-card > * + * { border-top: 1px solid rgba(128,128,128,.16); }
+.mcs-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 54px; padding: 0 16px; border: 0; background: none; color: inherit; font: inherit; font-size: 15.5px; text-align: left; cursor: pointer; }
+.mcs-row svg { width: 19px; height: 19px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.mcs-name { flex: 1; }
+.mcs-value { font-size: 14px; opacity: .6; }
+.mcs-chev { opacity: .6; font-size: 18px; transition: transform .15s; }
+.mcs-row[aria-expanded="true"] .mcs-chev { transform: rotate(90deg); }
+.mcs-panel { padding: 2px 16px 14px; }
+.mcs-panel[hidden], .mcs-item[hidden] { display: none; }
+#settingsModal .mcs-panel .setting-group { margin: 10px 0 0; }
+#settingsModal .mcs-panel .setting-group > label:first-child { font-size: 13px; }
+.mcs-note { margin: 4px 0 10px; font-size: 13px; line-height: 1.45; opacity: .7; }
+.mcs-small { padding: 9px 16px; border: 1px solid rgba(128,128,128,.4); border-radius: 999px; background: none; color: inherit; font: inherit; font-size: 14px; cursor: pointer; }
+#settingsModal #resetSettingsButton { display: block; width: 100%; margin: 0 0 10px; padding: 10px; border: 0; background: none; color: inherit; font-size: 14px; opacity: .6; }
+.mcs-sign { display: block; width: 100%; height: 52px; border: 0; border-radius: 999px; background: #0d0d0d; color: #fff; font: inherit; font-size: 15.5px; font-weight: 600; cursor: pointer; }
+.mcs-sign.is-out { background: #f4f4f4; color: #b42318; }
+body.dark .mcs-card, body.dark .mcs-sign.is-out, body[data-mc-theme] .mcs-card { background: rgba(128,128,128,.14); }
+body.dark .mcs-avatar { background: #f2f2f2; color: #0d0d0d; }
+body.dark .mcs-sign:not(.is-out) { background: #f2f2f2; color: #0d0d0d; }
+body.dark .mcs-sign.is-out { color: #ff8a80; }
