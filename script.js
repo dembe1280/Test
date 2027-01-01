@@ -5070,6 +5070,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     /* guests: a gentle reminder under every answer, and sign-in after the free questions */
     function mcGuestNoteHtml(left) {
+        if (left > 2) return "";   /* no reminder until the free questions are nearly used */
         const link = `<a href="#" data-mc-signup="Create a free account to keep asking." style="font-weight:600">Sign in or create a free account</a>`;
         const lead = left > 0
             ? `${left} free question${left === 1 ? "" : "s"} left as a guest.`
@@ -5081,7 +5082,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function mcGuestLimitHtml() {
         const link = `<a href="#" data-mc-signup="Create a free account to keep going." style="font-weight:600">log in or create a free account</a>`;
-        return `<p>You've used your free questions. 🙂</p><p>Please ${link} to keep going. It only takes a minute.</p>`;
+        return `<p>You've used your free guest questions. 🙂</p><p>To keep going, ${link}. The account is free and you don't have to pay.</p>`;
     }
 
     /* The built-in solver answers instantly, but only for short, clear calculations.

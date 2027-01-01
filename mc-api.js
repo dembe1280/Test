@@ -9,7 +9,7 @@
   var API_URL = "https://mastercommerce-backend.vercel.app/api/chat";
   // =====================================
 
-  var FREE_QUESTIONS = 3;          // guests get this many answers before sign-in is required
+  var FREE_QUESTIONS = 10;          // guests get this many answers before sign-in is required
   var GUEST_KEY = "mc_guest_questions";
 
   // Did the learner just arrive from the link in the confirmation email? (Supabase clears the address, so read it first.)
@@ -154,7 +154,7 @@
       $("mc-resend").hidden = true;
       if (!keepMessage) say(message && !signup ? message : "", false);
       if (!keepMessage && message) { $("mc-msg").style.color = "#555"; }
-      if (!keepMessage && signup) { $("mc-msg").textContent = "Free. No card needed."; $("mc-msg").style.color = "#555"; }
+      if (!keepMessage && signup) { $("mc-msg").textContent = "The account is free. Paying is optional."; $("mc-msg").style.color = "#555"; }
     }
     setMode(mode);
     addSocialButtons($("mc-social"), say);
