@@ -29,18 +29,18 @@
 
     const style = document.createElement("style");
     style.textContent = `
-        #mcLevelButton, #mcLevelMenu { display: none; }
+        #mcLevelButton, #mcLevelMenu { display: none !important; }
+        #mcLevelMenu.show { display: block !important; }
         .input-area .input-wrapper.mc-open { flex-wrap: wrap !important; border-radius: 26px !important; align-items: center; }
         .input-wrapper.mc-open #questionInput { flex: 0 0 100% !important; width: 100%; box-sizing: border-box; }
         .input-wrapper.mc-open #plusButton { order: 1; }
-        .input-wrapper.mc-open #mcLevelButton { display: inline-flex; order: 2; margin-right: auto; }
+        .input-wrapper.mc-open #mcLevelButton { display: inline-flex !important; order: 2; margin-right: auto; }
         .input-wrapper.mc-open #micButton { order: 3; }
         .input-wrapper.mc-open #sendButton { order: 4; }
         #mcLevelButton { align-items: center; gap: 6px; flex: none; height: 40px; padding: 0 16px; border: 0; border-radius: 20px;
             background: rgba(128,128,128,.12); color: inherit; font: 600 15px/1 inherit; font-family: inherit; cursor: pointer; }
         #mcLevelMenu { position: absolute; left: 0; bottom: calc(100% + 8px); width: min(310px, 100%); padding: 6px; box-sizing: border-box;
             background: #fff; color: #111; border: 1px solid rgba(0,0,0,.12); border-radius: 20px; box-shadow: 0 14px 44px rgba(0,0,0,.18); z-index: 500; }
-        #mcLevelMenu.show { display: block; }
         body.dark #mcLevelMenu { background: #303134; color: #f4f4f5; border-color: rgba(255,255,255,.18); }
         #mcLevelMenu button { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 11px 14px;
             border: 0; border-radius: 14px; background: transparent; color: inherit; text-align: left; font-family: inherit; cursor: pointer; }
@@ -48,6 +48,8 @@
         #mcLevelMenu small { display: block; font-size: 13px; opacity: .65; margin-top: 2px; }
         #mcLevelMenu i { font-style: normal; font-size: 18px; visibility: hidden; }
         #mcLevelMenu [aria-checked="true"] i { visibility: visible; }
+        #mcLevelMenu .mc-symrow { border-top: 1px solid rgba(128,128,128,.25); border-radius: 0 0 14px 14px; margin-top: 4px; }
+        #mcLevelMenu .mc-symrow i { visibility: visible; }
     `;
     document.head.appendChild(style);
 
@@ -64,13 +66,15 @@
 
     function paint() {
         const name = LEVELS.find(l => l[0] === level)[1];
-        button.textContent = name + " ⌄";
+        button.innerHTML = name + '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>';
         button.setAttribute("aria-label", "Answer style: " + name);
-        menu.querySelectorAll("button").forEach(b => b.setAttribute("aria-checked", String(b.dataset.level === level)));
+        menu.querySelectorAll("[data-level]").forEach(b => b.setAttribute("aria-checked", String(b.dataset.level === level)));
     }
 
     const menuOpen = () => menu.classList.contains("show");
     function showMenu(on) {
+        const note = menu.querySelector(".mc-symrow small");
+        if (note) note.textContent = window.MC_SYMBOLS && window.MC_SYMBOLS.isOpen() ? "Hide the symbols" : "Type √, π, ² and more";
         menu.classList.toggle("show", on);
         button.setAttribute("aria-expanded", String(on));
     }
@@ -99,6 +103,19 @@
         });
         menu.appendChild(item);
     });
+
+    const symbols = document.createElement("button");
+    symbols.type = "button";
+    symbols.className = "mc-symrow";
+    symbols.setAttribute("role", "menuitem");
+    symbols.innerHTML = "<span><b>Maths symbols</b><small></small></span><i>Σ</i>";
+    symbols.addEventListener("click", () => {
+        showMenu(false);
+        box.classList.add("mc-open");
+        if (window.MC_SYMBOLS) window.MC_SYMBOLS.toggle();
+        input.focus();
+    });
+    menu.appendChild(symbols);
 
     /* tapping the button or the list must not close the keyboard */
     [button, menu].forEach(el => el.addEventListener("mousedown", e => e.preventDefault()));

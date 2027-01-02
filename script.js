@@ -8647,7 +8647,7 @@ document.addEventListener("DOMContentLoaded", () => {
         return null;
     }
 
-    /* ---------- symbol button (appears with the keyboard, opens a symbol panel) ---------- */
+    /* ---------- symbol panel (opened from the Smart menu) ---------- */
 
     (function mcSymbolPanel() {
         if (!questionInput || document.getElementById("mcSymWrap")) return;
@@ -8660,18 +8660,6 @@ document.addEventListener("DOMContentLoaded", () => {
         wrap.id = "mcSymWrap";
         wrap.style.cssText = "display:none;box-sizing:border-box;width:100%;position:relative;";
 
-        const row = document.createElement("div");
-        row.style.cssText = "display:flex;justify-content:flex-start;padding:4px 10px 2px;";
-
-        const toggle = document.createElement("button");
-        toggle.type = "button";
-        toggle.textContent = "Σ";
-        toggle.title = "Maths symbols";
-        toggle.setAttribute("aria-label", "Show maths symbols");
-        toggle.setAttribute("aria-expanded", "false");
-        toggle.style.cssText = "width:34px;height:34px;border-radius:50%;border:1px solid rgba(128,128,128,.5);background:rgba(128,128,128,.16);color:inherit;font-size:16px;line-height:1;cursor:pointer;padding:0;";
-        row.appendChild(toggle);
-
         const panel = document.createElement("div");
         panel.style.cssText = "display:none;flex-wrap:wrap;gap:6px;padding:6px 10px 8px;max-height:35vh;overflow-y:auto;box-sizing:border-box;";
 
@@ -8681,8 +8669,6 @@ document.addEventListener("DOMContentLoaded", () => {
             el.addEventListener("mousedown", e => e.preventDefault());
             el.addEventListener("touchend", e => e.stopPropagation());
         };
-        keepFocus(toggle);
-
         symbols.forEach(sym => {
             const b = document.createElement("button");
             b.type = "button";
@@ -8701,10 +8687,20 @@ document.addEventListener("DOMContentLoaded", () => {
             panel.appendChild(b);
         });
 
-        wrap.appendChild(row);
+        const close = document.createElement("button");
+        close.type = "button";
+        close.textContent = "✕";
+        close.setAttribute("aria-label", "Hide maths symbols");
+        close.style.cssText = keyStyle;
+        keepFocus(close);
+        close.addEventListener("click", () => setOpen(false));
+        panel.appendChild(close);
+
         wrap.appendChild(panel);
 
-        /* place it: inside the composer if that is fixed/sticky, otherwise directly above it */
+        const composer = questionInput.closest(".input-wrapper");
+
+        /* place the panel: inside the composer if that is fixed/sticky, otherwise directly above it */
         let fixedEl = null;
         for (let el = questionInput.parentElement; el && el !== document.body; el = el.parentElement) {
             const pos = window.getComputedStyle(el).position;
@@ -8719,11 +8715,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
         /* keep the last message visible when the composer grows (never touches the screen while hidden) */
         const basePad = chatArea ? parseFloat(window.getComputedStyle(chatArea).paddingBottom) || 0 : 0;
-        let shown = false, isOpen = false, padChanged = false;
+        let isOpen = false, padChanged = false;
 
         function reflow() {
             if (!chatArea) return;
-            if (fixedEl && shown) {
+            if (fixedEl && isOpen) {
                 chatArea.style.paddingBottom = (basePad + wrap.offsetHeight) + "px";
                 padChanged = true;
             } else if (padChanged) {
@@ -8732,7 +8728,7 @@ document.addEventListener("DOMContentLoaded", () => {
             }
             /* only follow the bottom if the reader is already there */
             const nearBottom = chatArea.scrollHeight - chatArea.scrollTop - chatArea.clientHeight < 300;
-            if (shown && nearBottom && chatArea.querySelector(".message-row")) {
+            if (isOpen && nearBottom && chatArea.querySelector(".message-row")) {
                 requestAnimationFrame(() => { chatArea.scrollTop = chatArea.scrollHeight; });
             }
         }
@@ -8740,52 +8736,17 @@ document.addEventListener("DOMContentLoaded", () => {
         function setOpen(open) {
             if (open === isOpen) return;
             isOpen = open;
+            wrap.style.display = open ? "block" : "none";
             panel.style.display = open ? "flex" : "none";
-            toggle.textContent = open ? "✕" : "Σ";
-            toggle.setAttribute("aria-expanded", String(open));
-            toggle.setAttribute("aria-label", open ? "Hide maths symbols" : "Show maths symbols");
             reflow();
         }
 
-        function setVisible(visible) {
-            if (visible === shown) return;          /* no change = do nothing at all */
-            shown = visible;
-            wrap.style.display = visible ? "block" : "none";
-            if (!visible) setOpen(false);
-            reflow();
-        }
+        window.MC_SYMBOLS = { toggle: () => setOpen(!isOpen), isOpen: () => isOpen };
 
-        toggle.addEventListener("click", () => setOpen(!isOpen));
-
-        /* The button only appears once the on-screen keyboard is really open.
-           Before that (including the app's automatic focus at start-up) nothing is shown. */
-        const vv = window.visualViewport;
-        const viewH = () => (vv ? vv.height : window.innerHeight);
-        const touchLike = !(window.matchMedia && window.matchMedia("(pointer: fine)").matches);
-        let baseH = viewH();
-        let lastW = window.innerWidth;
-        let userTyped = false;
-
-        function evaluate() {
-            const focused = document.activeElement === questionInput;
-
-            if (!focused) {
-                if (window.innerWidth !== lastW) { lastW = window.innerWidth; baseH = viewH(); }   /* rotated */
-                else baseH = Math.max(baseH, viewH());
-                userTyped = false;
-                setVisible(false);
-                return;
-            }
-
-            const keyboardUp = (baseH - viewH()) > 120;          /* phone/tablet keyboard opened */
-            setVisible(touchLike ? keyboardUp : userTyped);      /* desktop: only once typing starts */
-        }
-
-        questionInput.addEventListener("focus", () => { setTimeout(evaluate, 80); setTimeout(evaluate, 400); });
-        questionInput.addEventListener("blur", () => setTimeout(evaluate, 200));
-        questionInput.addEventListener("input", () => { userTyped = true; evaluate(); });
-        if (vv) vv.addEventListener("resize", evaluate);
-        window.addEventListener("resize", evaluate);
+        /* the panel closes when the box goes back to one slim line */
+        if (composer) new MutationObserver(() => {
+            if (!composer.classList.contains("mc-open")) setOpen(false);
+        }).observe(composer, { attributes: true, attributeFilter: ["class"] });
     })();
 
     /* ---------- document parsing ---------- */
