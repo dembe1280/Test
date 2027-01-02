@@ -16038,7 +16038,7 @@ document.addEventListener("DOMContentLoaded", () => {
       } catch (_) {}
     })();
 
-    const MC_PLACEHOLDER = "Ask anything";
+    const MC_PLACEHOLDER = "Ask Mastercommerce";
     const mcRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     const mcCanSpeak = "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
     let mcRecog = null;
