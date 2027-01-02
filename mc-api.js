@@ -362,7 +362,7 @@
 
   // Streaming version of ask(): onChunk(textSoFar) is called as words arrive, so the answer
   // appears straight away instead of after the whole reply is written.
-  // opts: { effort: "low" | "medium" }   Returns { text, truncated }.
+  // opts: { effort: "low" | "medium" | "high" }   Returns { text, truncated }.
   async function askStream(messages, attachments, system, onChunk, opts) {
     opts = opts || {};
     var token = await getToken();
@@ -384,7 +384,7 @@
           documents: opts.documents && opts.documents.length ? opts.documents : undefined,
           system: system || undefined,
           stream: true,
-          effort: opts.effort === "medium" ? "medium" : "low",
+          effort: opts.effort === "medium" || opts.effort === "high" ? opts.effort : "low",
         }),
       });
     } catch (e) {

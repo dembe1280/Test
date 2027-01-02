@@ -5263,7 +5263,8 @@ document.addEventListener("DOMContentLoaded", () => {
             const schedule = () => { if (timer || finished) return; timer = setTimeout(() => requestAnimationFrame(paint), Math.max(0, 100 - (performance.now() - lastPaint))); };
             /* sums and statements get more thinking time (more accurate); chat stays quick */
             const fileContext = mcBuildFileContext(question);   /* uploaded PDFs / pictures that this question is about */
-            const effort = (fileContext || MC_STATEMENT_ASK.test(question) || /\d/.test(question) || question.length > 400) ? "medium" : "low";
+            const autoEffort = (fileContext || MC_STATEMENT_ASK.test(question) || /\d/.test(question) || question.length > 400) ? "medium" : "low";
+            const effort = window.MC_EFFORT ? window.MC_EFFORT(autoEffort) : autoEffort;
             if (isGuest && fileContext) {
                 mcShowAnswer(row, `<p><a href="#" data-mc-signup="Create a free account to ask about files." style="font-weight:600">Log in or create a free account</a> to ask about files.</p>`);
                 return;

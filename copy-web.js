@@ -26,6 +26,7 @@ const files = [
   "community.css",
   "menu.js",
   "mc-screens.js",
+  "mc-levels.js",
   "mc-screens.css",
   "menu.css",
   "inbox.js",
