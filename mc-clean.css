@@ -80,3 +80,10 @@ body.dark:not([data-mc-theme]) header.header .menu-button#menuButton {
   background: linear-gradient(160deg, rgba(255,255,255,.13), rgba(255,255,255,.06)) !important;
   box-shadow: inset 0 1px 1px rgba(255,255,255,.18), 0 8px 22px rgba(0,0,0,.35) !important;
 }
+
+/* The message box, like Claude and ChatGPT: a solid box with a clear edge and a soft shadow, so it shows on every
+   background colour. Liquid Glass keeps its own look. */
+body:not([data-mc-theme="glass"]) .input-area .input-wrapper.input-wrapper { background: #ffffff !important; border: 1px solid rgba(0, 0, 0, .18) !important; box-shadow: 0 2px 6px rgba(0, 0, 0, .06), 0 8px 24px rgba(0, 0, 0, .09) !important; }
+body.dark:not([data-mc-theme="glass"]) .input-area .input-wrapper.input-wrapper { background: #303134 !important; border-color: rgba(255, 255, 255, .22) !important; box-shadow: 0 8px 24px rgba(0, 0, 0, .35) !important; }
+body.dark:not([data-mc-theme="glass"]) .input-area #questionInput { color: #f4f4f5 !important; }
+body.dark:not([data-mc-theme]) .input-area .input-wrapper .send-button { background: #ffffff !important; color: #111111 !important; border-color: #ffffff !important; }
