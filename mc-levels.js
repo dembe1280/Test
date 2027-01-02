@@ -29,18 +29,19 @@
 
     const style = document.createElement("style");
     style.textContent = `
-        #mcLevelButton, #mcLevelMenu { display: none; }
+        #mcLevelButton, #mcLevelMenu, .input-wrapper #mcSymButton { display: none !important; }
+        #mcLevelMenu.show { display: block !important; }
         .input-area .input-wrapper.mc-open { flex-wrap: wrap !important; border-radius: 26px !important; align-items: center; }
         .input-wrapper.mc-open #questionInput { flex: 0 0 100% !important; width: 100%; box-sizing: border-box; }
         .input-wrapper.mc-open #plusButton { order: 1; }
-        .input-wrapper.mc-open #mcLevelButton { display: inline-flex; order: 2; margin-right: auto; }
-        .input-wrapper.mc-open #micButton { order: 3; }
-        .input-wrapper.mc-open #sendButton { order: 4; }
+        .input-wrapper.mc-open #mcLevelButton { display: inline-flex !important; order: 2; }
+        .input-wrapper.mc-open #mcSymButton { display: block !important; order: 3; margin-right: auto; }
+        .input-wrapper.mc-open #micButton { order: 4; }
+        .input-wrapper.mc-open #sendButton { order: 5; }
         #mcLevelButton { align-items: center; gap: 6px; flex: none; height: 40px; padding: 0 16px; border: 0; border-radius: 20px;
             background: rgba(128,128,128,.12); color: inherit; font: 600 15px/1 inherit; font-family: inherit; cursor: pointer; }
         #mcLevelMenu { position: absolute; left: 0; bottom: calc(100% + 8px); width: min(310px, 100%); padding: 6px; box-sizing: border-box;
             background: #fff; color: #111; border: 1px solid rgba(0,0,0,.12); border-radius: 20px; box-shadow: 0 14px 44px rgba(0,0,0,.18); z-index: 500; }
-        #mcLevelMenu.show { display: block; }
         body.dark #mcLevelMenu { background: #303134; color: #f4f4f5; border-color: rgba(255,255,255,.18); }
         #mcLevelMenu button { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 11px 14px;
             border: 0; border-radius: 14px; background: transparent; color: inherit; text-align: left; font-family: inherit; cursor: pointer; }
@@ -64,7 +65,7 @@
 
     function paint() {
         const name = LEVELS.find(l => l[0] === level)[1];
-        button.textContent = name + " ⌄";
+        button.innerHTML = name + '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>';
         button.setAttribute("aria-label", "Answer style: " + name);
         menu.querySelectorAll("button").forEach(b => b.setAttribute("aria-checked", String(b.dataset.level === level)));
     }
