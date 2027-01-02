@@ -25,14 +25,42 @@
     pen.addEventListener("click", newChat);
     top.prepend(box, pen);
     var list = $("mcHistList");
-    var filter = function () {
+    var none = el("div", "mc-hist-empty"); none.hidden = true; none.setAttribute("role", "status");
+    if (list) list.parentNode.insertBefore(none, list.nextSibling);
+
+    /* what was said in each saved chat, so a search finds more than the title */
+    var words = {};
+    function plain(m) {
+      if (m.r === "u") return m.t || "";
+      return new DOMParser().parseFromString(m.h || "", "text/html").body.textContent || "";
+    }
+    async function loadWords() {
+      try {
+        if (!window.MC || !(await window.MC.isLoggedIn())) return;
+        var res = await window.MC.client.from("mc_chats").select("id,messages").order("updated_at", { ascending: false }).limit(50);
+        if (res.error) throw res.error;
+        var found = {};
+        (res.data || []).forEach(function (chat) {
+          found[chat.id] = (Array.isArray(chat.messages) ? chat.messages : []).map(plain).join(" ").toLowerCase();
+        });
+        words = found;
+        filter();
+      } catch (e) { console.warn("Could not search inside chats:", e); }
+    }
+
+    function filter() {
       var q = input.value.trim().toLowerCase();
       if (!list) return;
-      Array.prototype.forEach.call(list.querySelectorAll(".mc-hist-item"), function (item) {
-        var hide = !!q && item.textContent.toLowerCase().indexOf(q) < 0;
+      var items = list.querySelectorAll(".mc-hist-item"), shown = 0;
+      Array.prototype.forEach.call(items, function (item) {
+        var hide = !!q && item.textContent.toLowerCase().indexOf(q) < 0 && (words[item.dataset.id] || "").indexOf(q) < 0;
         if (item.classList.contains("mcc-out") !== hide) item.classList.toggle("mcc-out", hide);
+        if (!hide) shown++;
       });
-    };
+      none.hidden = !q || shown > 0;
+      none.textContent = items.length ? "No chats found." : "There are no saved chats to search yet.";
+    }
+    input.addEventListener("focus", loadWords);
     input.addEventListener("input", filter);
     if (list) new MutationObserver(filter).observe(list, { childList: true });
   }
