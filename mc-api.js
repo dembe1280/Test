@@ -449,6 +449,26 @@
     }
   }
 
+  // "Make a picture". Returns a data:image/jpeg URL.
+  async function makePicture(prompt) {
+    var token = await getToken();
+    if (!token) { showLogin("Please log in to make pictures."); throw new Error("Please log in to make pictures."); }
+    var res;
+    try {
+      res = await fetch("https://mastercommerce-backend.vercel.app/api/image", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        body: JSON.stringify({ prompt: prompt }),
+      });
+    } catch (e) {
+      throw new Error("Could not make the picture. Check your internet connection and try again.");
+    }
+    var out = await res.json().catch(function () { return {}; });
+    if (res.status === 401) showLogin("Your session expired. Please log in again.");
+    if (!res.ok || !/^data:image\/jpeg;base64,/.test(out.image || "")) throw new Error(out.error || "The picture could not be made. Please try again.");
+    return out.image;
+  }
+
   async function premiumRequest(path, method, payload) {
     var token = await getToken();
     if (!token) { showLogin("Please log in to manage Premium."); throw new Error("Please log in."); }
@@ -466,6 +486,7 @@
     user: getUser,
     ask: ask,
     askStream: askStream,
+    makePicture: makePicture,
     showLogin: showLogin,
     logOut: function () { return sb ? sb.auth.signOut() : Promise.resolve(); },
     fileToAttachment: fileToAttachment,

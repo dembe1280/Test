@@ -5109,11 +5109,76 @@ document.addEventListener("DOMContentLoaded", () => {
         sendQuestion();
     });
 
+    /* =========================================================
+       MAKE A PICTURE
+       "draw a lion", "generate an image of a city at night".
+       Real photos ("show me a picture of ...") are still looked up,
+       and school drawings with words and numbers (T-accounts,
+       graphs, tables) still go to the AI, which can write them.
+    ========================================================= */
+    function mcMakePictureAsk(question) {
+        const q = String(question || "").trim();
+        if (!q || q.length > 500) return false;
+        const m = q.match(/^(?:(?:hey|hi|ok|okay|please|pls|plz|can you|could you|will you|would you|i want you to|i need you to)\b[\s,]*)*(draw|paint|sketch|generate|create|make|design)\b([\s\S]*)$/i);
+        if (!m) return false;
+        const verb = m[1].toLowerCase(), rest = m[2];
+        if (/\b(t[- ]?accounts?|ledger|journal|table|graph|chart|diagram|curve|flow ?chart|mind ?map|timeline|balance sheet|statement|budget|conclusions?|code|html|css|python|javascript|function|website|app)\b/i.test(rest)) return false;
+        const noun = /\b(picture|pic|image|photo|drawing|illustration|painting|cartoon|wallpaper|logo|poster|artwork)s?\b(?=\s*(?:$|[.,!?:]|(?:of|for|showing|with|where|about|that|in|on)\b))/i;
+        if (noun.test(rest)) return true;
+        return /^(draw|paint|sketch)$/.test(verb) && /^\s+(?:me\s+)?(?:a|an|some|the)\s+(?!line\b|up\b|comparison\b|distinction\b)\S/i.test(rest);
+    }
+
+    async function mcPictureMake(question, row, started) {
+        let loggedIn = false;
+        try { loggedIn = !!(window.MC && window.MC.isLoggedIn && await window.MC.isLoggedIn()); } catch (e) { loggedIn = false; }
+        if (!loggedIn) {
+            mcShowAnswer(row, `<p><a href="#" data-mc-signup="Create a free account to make pictures." style="font-weight:600">Log in or create a free account</a> to make pictures.</p>`);
+            return;
+        }
+        const bubble = row.querySelector(".message");
+        if (bubble) bubble.insertAdjacentHTML("beforeend", '<div style="font-size:.85em;opacity:.7">Making your picture…</div>');
+        try {
+            const src = await window.MC.makePicture(question);
+            const alt = escapeHtml(question.slice(0, 200)).replace(/"/g, "&quot;");
+            mcShowAnswer(row, `<div class="mc-pic mc-made"><img src="${src}" alt="${alt}"></div>` +
+                `<p style="font-size:.85em;opacity:.75">Made by AI. It can get details and words wrong. <a href="#" class="mc-pic-save" style="font-weight:600">Save picture</a></p>`);
+            mcUsageLog(question, "ai", started, true, "");
+        } catch (err) {
+            mcShowAnswer(row, `<p>${escapeHtml(err.message || "The picture could not be made.")}</p>`);
+            mcUsageLog(question, "ai", started, false, mcUsageErr(err && err.message));
+        }
+    }
+
+    /* iPhone: the share sheet has "Save Image". Other devices: a normal download. */
+    chatArea.addEventListener("click", e => {
+        const link = e.target.closest && e.target.closest(".mc-pic-save");
+        if (!link) return;
+        e.preventDefault();
+        const img = link.closest(".message").querySelector(".mc-made img");
+        if (!img || !img.src.startsWith("data:image/")) return;
+        const bytes = Uint8Array.from(atob(img.src.split(",")[1]), c => c.charCodeAt(0));
+        const file = new File([bytes], "mastercommerce-picture.jpg", { type: "image/jpeg" });
+        const download = () => {
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(file); a.download = file.name;
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+        };
+        if (/iPhone|iPad|Android/i.test(navigator.userAgent) && navigator.canShare && navigator.canShare({ files: [file] })) {
+            navigator.share({ files: [file] }).catch(err => { if (err && err.name !== "AbortError") download(); });
+        } else download();
+    });
+
     async function mcRespond(question, row) {
         const started = performance.now();
         let source = "built-in";
         let guestHeld = false;
         mcSpeakStop();
+        if (mcMakePictureAsk(question) && !docState.docs.some(d => d.sent && !d.aiSeen)) {
+            await mcNextPaint();
+            await mcPictureMake(question, row, started);
+            return;
+        }
         const pictureSubject = mcPictureSubject(question);
         mcRememberTopic(question);
         const picturePromise = pictureSubject ? mcFindPicture(pictureSubject).catch(() => null) : null;
@@ -16523,6 +16588,11 @@ document.addEventListener("DOMContentLoaded", () => {
             } else {
                 const clone = bubble.cloneNode(true);
                 clone.querySelectorAll(".msg-actions, .mc-trunc").forEach(n => n.remove());
+                /* made pictures are too big to keep in saved chats */
+                clone.querySelectorAll(".mc-made").forEach(n => {
+                    if (n.nextElementSibling) n.nextElementSibling.remove();
+                    n.outerHTML = "<p><em>A picture was made here. Pictures are not kept in saved chats.</em></p>";
+                });
                 const h = clone.innerHTML.trim();
                 if (h) msgs.push({ r: "a", h: h.slice(0, 120000) });
             }
