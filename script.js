@@ -8647,7 +8647,7 @@ document.addEventListener("DOMContentLoaded", () => {
         return null;
     }
 
-    /* ---------- symbol button (inside the message box while it is in use, opens a symbol panel) ---------- */
+    /* ---------- symbol panel (opened from the Smart menu) ---------- */
 
     (function mcSymbolPanel() {
         if (!questionInput || document.getElementById("mcSymWrap")) return;
@@ -8660,15 +8660,6 @@ document.addEventListener("DOMContentLoaded", () => {
         wrap.id = "mcSymWrap";
         wrap.style.cssText = "display:none;box-sizing:border-box;width:100%;position:relative;";
 
-        const toggle = document.createElement("button");
-        toggle.type = "button";
-        toggle.id = "mcSymButton";
-        toggle.textContent = "Σ";
-        toggle.title = "Maths symbols";
-        toggle.setAttribute("aria-label", "Show maths symbols");
-        toggle.setAttribute("aria-expanded", "false");
-        toggle.style.cssText = "flex:none;width:40px;height:40px;border-radius:50%;border:0;background:rgba(128,128,128,.12);color:inherit;font-size:18px;line-height:1;cursor:pointer;padding:0;";
-
         const panel = document.createElement("div");
         panel.style.cssText = "display:none;flex-wrap:wrap;gap:6px;padding:6px 10px 8px;max-height:35vh;overflow-y:auto;box-sizing:border-box;";
 
@@ -8678,8 +8669,6 @@ document.addEventListener("DOMContentLoaded", () => {
             el.addEventListener("mousedown", e => e.preventDefault());
             el.addEventListener("touchend", e => e.stopPropagation());
         };
-        keepFocus(toggle);
-
         symbols.forEach(sym => {
             const b = document.createElement("button");
             b.type = "button";
@@ -8698,10 +8687,18 @@ document.addEventListener("DOMContentLoaded", () => {
             panel.appendChild(b);
         });
 
+        const close = document.createElement("button");
+        close.type = "button";
+        close.textContent = "✕";
+        close.setAttribute("aria-label", "Hide maths symbols");
+        close.style.cssText = keyStyle;
+        keepFocus(close);
+        close.addEventListener("click", () => setOpen(false));
+        panel.appendChild(close);
+
         wrap.appendChild(panel);
 
         const composer = questionInput.closest(".input-wrapper");
-        if (composer) composer.insertBefore(toggle, sendButton);
 
         /* place the panel: inside the composer if that is fixed/sticky, otherwise directly above it */
         let fixedEl = null;
@@ -8741,13 +8738,10 @@ document.addEventListener("DOMContentLoaded", () => {
             isOpen = open;
             wrap.style.display = open ? "block" : "none";
             panel.style.display = open ? "flex" : "none";
-            toggle.textContent = open ? "✕" : "Σ";
-            toggle.setAttribute("aria-expanded", String(open));
-            toggle.setAttribute("aria-label", open ? "Hide maths symbols" : "Show maths symbols");
             reflow();
         }
 
-        toggle.addEventListener("click", () => setOpen(!isOpen));
+        window.MC_SYMBOLS = { toggle: () => setOpen(!isOpen), isOpen: () => isOpen };
 
         /* the panel closes when the box goes back to one slim line */
         if (composer) new MutationObserver(() => {
